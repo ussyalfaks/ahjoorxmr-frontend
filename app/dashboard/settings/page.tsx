@@ -31,6 +31,7 @@ import TimezoneSetting from "@/components/settings/TimezoneSetting";
 import { OPEN_SHORTCUTS_EVENT } from "@/components/ui/ShortcutsModal";
 import { Toggle } from "@/components/ui/Toggle";
 import AccountDataExport from "@/components/settings/AccountDataExport";
+import PrivacyModeSettings from "@/components/settings/PrivacyModeSettings";
 import {
   defaultContactSharingSettings,
   saveContactSharingSettings,
@@ -474,6 +475,7 @@ function SettingsContent() {
 
       {activeTab === "security" && (
         <div className="space-y-6">
+          <PrivacyModeSettings />
           <TwoFactorSetup accountLabel={connectedAddress} />
           <PasskeyManager />
           <ActiveSessionsManager />

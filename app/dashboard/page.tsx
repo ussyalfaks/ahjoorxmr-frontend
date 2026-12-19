@@ -16,6 +16,7 @@ import NetPositionWidget from "@/components/dashboard/NetPositionWidget";
 import SavingsGoalsWidget from "@/components/dashboard/SavingsGoalsWidget";
 import CircleHealthAlertsPanel from "@/components/dashboard/CircleHealthAlertsPanel";
 import TrustlineBanner from "@/components/wallet/TrustlineBanner";
+import SensitiveValue from "@/components/ui/SensitiveValue";
 import { useNetworkGuard } from "@/hooks/useNetworkGuard";
 import { useToast } from "@/components/ui/Toast";
 
@@ -302,7 +303,7 @@ export default function DashboardOverviewPage() {
               </div>
               <p className="text-[var(--muted)] text-sm font-medium mb-2">Total Saved</p>
               <div className="flex items-end justify-between">
-                <h3 className="text-3xl font-semibold font-sora tracking-tight text-[var(--text)]">$1000</h3>
+                <SensitiveValue as="p" className="text-3xl font-semibold font-sora tracking-tight text-[var(--text)]">$1000</SensitiveValue>
                 <div className="flex items-center gap-1 text-[var(--success)] text-xs font-semibold" aria-label="200% increase">
                   <span>+200%</span>
                   <ArrowUpRight size={14} aria-hidden="true" />
@@ -333,7 +334,7 @@ export default function DashboardOverviewPage() {
               </div>
               <p className="text-[var(--muted)] text-sm font-medium mb-2">Next Payout</p>
               <div className="flex items-end justify-between">
-                <h3 className="text-3xl font-semibold font-sora tracking-tight text-[var(--text)]">$50</h3>
+                <SensitiveValue as="h3" className="text-3xl font-semibold font-sora tracking-tight text-[var(--text)]">$50</SensitiveValue>
                 <div className="flex items-center gap-1 text-[var(--success)] text-xs font-semibold" aria-label="200% increase">
                   <span>+200%</span>
                   <ArrowUpRight size={14} aria-hidden="true" />

@@ -9,7 +9,7 @@ interface SensitiveValueProps {
   /** Rendered in place of children while privacy mode is on. */
   mask?: string;
   /** Wrapper element tag; defaults to a span so it can sit inline. */
-  as?: "span" | "p" | "div";
+  as?: "span" | "p" | "div" | "h3";
 }
 
 /**
