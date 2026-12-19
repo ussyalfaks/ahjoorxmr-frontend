@@ -1,4 +1,5 @@
 import { addNotification } from "@/lib/notifications";
+import { shiftPastPublicHolidays } from "@/lib/holidays";
 
 const STORAGE_KEY = "ahjoorxmr:circle-pause";
 
@@ -58,15 +59,32 @@ export function isCirclePaused(circleId: string): boolean {
   return getCirclePauseState(circleId).paused;
 }
 
+export interface AdjustedDeadline {
+  /** Final due date, after pause time and any public holidays. Null while paused. */
+  deadline: Date | null;
+  /** Whether the pause/holiday-adjusted date fell on a public holiday and was pushed forward. */
+  holidayShifted: boolean;
+  /** Name of the holiday it was shifted past, for display. */
+  holidayReason: string | null;
+}
+
 /**
- * Deadline after accounting for time spent paused. While paused there is no
- * active deadline (null) — contributions and reminders are suspended.
+ * Deadline after accounting for time spent paused and, once resumed, for any
+ * public holiday it now falls on (pushed to the next non-holiday day — see
+ * lib/holidays.ts). While paused there is no active deadline — contributions
+ * and reminders are suspended.
  */
-export function getAdjustedDeadline(circleId: string, deadline: Date | null): Date | null {
-  if (!deadline) return null;
-  const state = getCirclePauseState(circleId);
-  if (state.paused) return null;
-  return new Date(deadline.getTime() + state.totalPausedMs);
+export function getAdjustedDeadline(
+  state: CirclePauseState,
+  deadline: Date | null,
+  timezone: string = "UTC"
+): AdjustedDeadline {
+  if (!deadline) return { deadline: null, holidayShifted: false, holidayReason: null };
+  if (state.paused) return { deadline: null, holidayShifted: false, holidayReason: null };
+
+  const pauseAdjusted = new Date(deadline.getTime() + state.totalPausedMs);
+  const { date, shifted, reason } = shiftPastPublicHolidays(pauseAdjusted, timezone);
+  return { deadline: date, holidayShifted: shifted, holidayReason: reason };
 }
 
 /**
