@@ -12,6 +12,7 @@ import FeatureSpotlight from "@/components/ui/FeatureSpotlight";
 import type { Circle } from "@/types/circle";
 import BalanceBreakdownWidget from "@/components/wallet/BalanceBreakdownWidget"
 import AnnualSavingsSummary from "@/components/dashboard/AnnualSavingsSummary";
+import NetPositionWidget from "@/components/dashboard/NetPositionWidget";
 import SavingsGoalsWidget from "@/components/dashboard/SavingsGoalsWidget";
 import CircleHealthAlertsPanel from "@/components/dashboard/CircleHealthAlertsPanel";
 import TrustlineBanner from "@/components/wallet/TrustlineBanner";
@@ -448,6 +449,7 @@ export default function DashboardOverviewPage() {
       {/* Widgets Flow — re-keyed on reconnect so widgets re-read fresh data */}
       <div key={refreshToken} className="space-y-6">
         <AnnualSavingsSummary />
+        <NetPositionWidget />
         <SavingsGoalsWidget />
         {isClient ? layout.map((widget, idx) => {
           if (!widget.visible) return null;
