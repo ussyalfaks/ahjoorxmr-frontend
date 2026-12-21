@@ -2,6 +2,7 @@ import Navbar from "@/components/layout/Navbar/Navbar";
 import Footer from "@/components/layout/Footer/Footer";
 import HeroSection from "@/components/sections/HeroSection";
 import SupportedBy from "@/components/sections/SupportedBy";
+import PlatformStats from "@/components/sections/PlatformStats";
 import DashboardPreview from "@/components/sections/DashboardPreview";
 import HowItWorks from "@/components/sections/HowItWorks";
 import CalculatorSection from "@/components/sections/CalculatorSection";
@@ -24,6 +25,7 @@ export default function Home() {
       <main id="main-content">
         <HeroSection />
         <SupportedBy />
+        <PlatformStats />
         <DashboardPreview />
         <HowItWorks />
         <CalculatorSection />
