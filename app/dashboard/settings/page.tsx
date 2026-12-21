@@ -31,6 +31,7 @@ import TimezoneSetting from "@/components/settings/TimezoneSetting";
 import { OPEN_SHORTCUTS_EVENT } from "@/components/ui/ShortcutsModal";
 import { Toggle } from "@/components/ui/Toggle";
 import AccountDataExport from "@/components/settings/AccountDataExport";
+import SpendingLimitSetting from "@/components/settings/SpendingLimitSetting";
 import {
   defaultContactSharingSettings,
   saveContactSharingSettings,
@@ -477,6 +478,7 @@ function SettingsContent() {
           <TwoFactorSetup accountLabel={connectedAddress} />
           <PasskeyManager />
           <ActiveSessionsManager />
+          <SpendingLimitSetting />
           <AutoLogoutSection />
         </div>
       )}
