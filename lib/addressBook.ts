@@ -376,3 +376,113 @@ export function applyAddressBookImport(
   saveContacts(contacts);
   return { added, merged, skipped, contacts };
 }
+
+/* ============================================================
+   Withdrawal address cooldown (opt-in)
+   ============================================================ */
+
+export const WITHDRAWAL_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const COOLDOWN_SETTINGS_KEY = "ahjoor:withdrawal-cooldown-settings";
+const PENDING_ADDRESSES_KEY = "ahjoor:pending-withdrawal-addresses";
+
+export interface WithdrawalCooldownSettings {
+  enabled: boolean;
+}
+
+export interface PendingWithdrawalAddress {
+  id: string;
+  address: string;
+  label?: string;
+  createdAt: string;
+  availableAt: string;
+}
+
+export function getWithdrawalCooldownSettings(): WithdrawalCooldownSettings {
+  if (typeof window === "undefined") return { enabled: false };
+  try {
+    const raw = safeStorage.getItem(COOLDOWN_SETTINGS_KEY);
+    if (!raw) return { enabled: false };
+    const parsed = JSON.parse(raw) as Partial<WithdrawalCooldownSettings>;
+    return { enabled: Boolean(parsed.enabled) };
+  } catch {
+    return { enabled: false };
+  }
+}
+
+export function saveWithdrawalCooldownSettings(settings: WithdrawalCooldownSettings): void {
+  safeStorage.setItem(COOLDOWN_SETTINGS_KEY, JSON.stringify(settings));
+}
+
+export function getPendingWithdrawalAddresses(): PendingWithdrawalAddress[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = safeStorage.getItem(PENDING_ADDRESSES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as PendingWithdrawalAddress[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePendingWithdrawalAddresses(items: PendingWithdrawalAddress[]): void {
+  safeStorage.setItem(PENDING_ADDRESSES_KEY, JSON.stringify(items));
+}
+
+export function isKnownAddress(address: string, contacts: AddressBookContact[] = getContacts()): boolean {
+  const normalized = address.trim().toLowerCase();
+  return contacts.some((c) => c.address.trim().toLowerCase() === normalized);
+}
+
+export function getPendingWithdrawalAddress(address: string): PendingWithdrawalAddress | null {
+  const normalized = address.trim().toLowerCase();
+  return (
+    getPendingWithdrawalAddresses().find((item) => item.address.trim().toLowerCase() === normalized) ?? null
+  );
+}
+
+export function addPendingWithdrawalAddress(input: { address: string; label?: string }): PendingWithdrawalAddress {
+  const now = Date.now();
+  const existing = getPendingWithdrawalAddress(input.address);
+  if (existing) return existing;
+  const item: PendingWithdrawalAddress = {
+    id: `pending-addr-${now}`,
+    address: input.address.trim(),
+    label: input.label?.trim() || undefined,
+    createdAt: new Date(now).toISOString(),
+    availableAt: new Date(now + WITHDRAWAL_COOLDOWN_MS).toISOString(),
+  };
+  const items = getPendingWithdrawalAddresses();
+  savePendingWithdrawalAddresses([...items, item]);
+  return item;
+}
+
+export function cancelPendingWithdrawalAddress(id: string): PendingWithdrawalAddress[] {
+  const next = getPendingWithdrawalAddresses().filter((item) => item.id !== id);
+  savePendingWithdrawalAddresses(next);
+  return next;
+}
+
+export function getWithdrawalAddressStatus(address: string): {
+  allowed: boolean;
+  reason: "known" | "cooldown_disabled" | "ready" | "pending" | "new";
+  pending?: PendingWithdrawalAddress;
+  msRemaining?: number;
+} {
+  const settings = getWithdrawalCooldownSettings();
+  if (isKnownAddress(address)) return { allowed: true, reason: "known" };
+  if (!settings.enabled) return { allowed: true, reason: "cooldown_disabled" };
+  const pending = getPendingWithdrawalAddress(address);
+  if (!pending) return { allowed: false, reason: "new" };
+  const msRemaining = new Date(pending.availableAt).getTime() - Date.now();
+  if (msRemaining <= 0) return { allowed: true, reason: "ready", pending, msRemaining: 0 };
+  return { allowed: false, reason: "pending", pending, msRemaining };
+}
+
+export function formatCooldownRemaining(ms: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  if (hours <= 0) return `${minutes}m`;
+  return `${hours}h ${minutes}m`;
+}
