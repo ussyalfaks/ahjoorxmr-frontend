@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -263,7 +263,23 @@ function CommentRow({
             <RelativeTime date={comment.createdAt} />
           </span>
         </div>
-        <p className="mt-1 text-sm leading-relaxed text-[var(--muted)] break-words">{comment.body}</p>
+        {comment.body && <p className="mt-1 text-sm leading-relaxed text-[var(--muted)] break-words">{comment.body}</p>}
+        {comment.attachments && comment.attachments.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {comment.attachments.map((att) => (
+              <button
+                key={att.id}
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent("discussion-image-open", { detail: att }))}
+                className="block overflow-hidden rounded-lg border border-[var(--ov-0f)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76]"
+                aria-label={`Open image ${att.alt || att.name}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={att.url} alt={att.alt} className="h-24 w-24 object-cover sm:h-28 sm:w-28" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        )}
         <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[var(--faint)]">
           {onStartReply && !disabled && !comment.isDeleted && (
             <button type="button" onClick={() => onStartReply(comment)} className="inline-flex items-center gap-1 font-medium hover:text-[var(--text)]"><Reply size={13} />Reply</button>
@@ -341,7 +357,27 @@ export default function DiscussionThread({
   const [activeReply, setActiveReply] = useState<Comment | null>(null);
   const [activeEdit, setActiveEdit] = useState<Comment | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [lightbox, setLightbox] = useState<import("@/types/discussion").CommentAttachment | null>(null);
   const moderation = useCircleModeration({ circleId, organizerAddress, onModerationAction });
+
+  useEffect(() => {
+    function onOpen(e: Event) {
+      const detail = (e as CustomEvent<import("@/types/discussion").CommentAttachment>).detail;
+      if (detail?.url) setLightbox(detail);
+    }
+    window.addEventListener("discussion-image-open", onOpen as EventListener);
+    return () => window.removeEventListener("discussion-image-open", onOpen as EventListener);
+  }, []);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setLightbox(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightbox]);
+
 
   const { roots, replies, pinned } = useMemo(() => {
     const query = debouncedSearch.trim().toLowerCase();
@@ -459,6 +495,29 @@ export default function DiscussionThread({
             );
           })}
         </ul>
+      )}
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightbox.alt || "Image preview"}
+          onClick={() => setLightbox(null)}
+        >
+          <div className="relative max-h-full max-w-4xl" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setLightbox(null)}
+              className="absolute -top-3 -right-3 rounded-full bg-white p-1.5 text-black shadow"
+              aria-label="Close image"
+            >
+              <X size={16} />
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={lightbox.url} alt={lightbox.alt} className="max-h-[80vh] w-auto max-w-full rounded-lg object-contain" />
+            {lightbox.alt && <p className="mt-2 text-center text-sm text-white/80">{lightbox.alt}</p>}
+          </div>
+        </div>
       )}
     </div>
   );

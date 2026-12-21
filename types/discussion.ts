@@ -4,6 +4,15 @@
  * (or a real-time subscription) without touching the components.
  */
 
+export interface CommentAttachment {
+  id: string;
+  url: string;
+  name: string;
+  alt: string;
+  size: number;
+  type: string;
+}
+
 export interface Comment {
   id: string;
   circleId: string;
@@ -31,6 +40,8 @@ export interface Comment {
   removedBy?: string;
   /** Last edit timestamp. */
   editedAt?: Date;
+  /** Optional image attachments (max 3). */
+  attachments?: CommentAttachment[];
 }
 
 export interface PollOption {

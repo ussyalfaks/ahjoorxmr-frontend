@@ -666,7 +666,7 @@ export default function CircleDetailPage({
   );
 
   const handlePostComment = useCallback(
-    async (body: string) => {
+    async (body: string, attachments?: import("@/types/discussion").CommentAttachment[]) => {
       // Simulate network latency; swap for a real POST/mutation here.
       await new Promise((resolve) => setTimeout(resolve, 300));
       setComments((current) => [
@@ -677,6 +677,7 @@ export default function CircleDetailPage({
           author: CURRENT_WALLET,
           body,
           createdAt: new Date(),
+          attachments: attachments && attachments.length > 0 ? attachments : undefined,
         },
       ]);
     },
