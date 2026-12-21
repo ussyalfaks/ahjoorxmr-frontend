@@ -6,6 +6,7 @@ import {
   ChevronUp,
   CornerDownRight,
   MessageSquare,
+  Pencil,
   Pin,
   PinOff,
   Reply,
@@ -55,10 +56,19 @@ interface DiscussionThreadProps {
   canPin?: boolean;
   disabled?: boolean;
   onReply?: (body: string, parentId: string) => Promise<void> | void;
+  onEditComment?: (commentId: string, body: string) => Promise<void> | void;
   onPin?: (commentId: string) => Promise<void> | void;
   onUnpin?: (commentId: string) => Promise<void> | void;
   onDeleteComment?: (commentId: string) => Promise<void> | void;
   onModerationAction?: (action: ModerationEvent) => void;
+}
+
+const EDIT_WINDOW_MS = 15 * 60 * 1000;
+
+function canEditComment(comment: Comment, currentAddress: string): boolean {
+  if (comment.author.toLowerCase() !== currentAddress.toLowerCase()) return false;
+  if (comment.isDeleted || comment.isRemoved) return false;
+  return Date.now() - new Date(comment.createdAt).getTime() <= EDIT_WINDOW_MS;
 }
 
 interface ReplyComposerProps {
@@ -66,6 +76,64 @@ interface ReplyComposerProps {
   disabled: boolean;
   onSubmit: (body: string, parentId: string) => Promise<void> | void;
   onCancel: () => void;
+}
+
+interface EditComposerProps {
+  comment: Comment;
+  disabled: boolean;
+  onSubmit: (commentId: string, body: string) => Promise<void> | void;
+  onCancel: () => void;
+}
+
+function EditComposer({ comment, disabled, onSubmit, onCancel }: EditComposerProps) {
+  const [body, setBody] = useState(comment.body);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const remaining = COMMENT_MAX_LENGTH - body.trim().length;
+  const canSubmit = body.trim().length > 0 && remaining >= 0 && !busy && !disabled && body.trim() !== comment.body;
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!canSubmit) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await onSubmit(comment.id, body.trim());
+      onCancel();
+    } catch {
+      setError("Failed to save edit. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-3 rounded-xl border border-[#4B6B76]/40 bg-[var(--content)] p-3" aria-label="Edit message">
+      <div className="flex items-center justify-between pb-2 text-xs text-[var(--muted)]">
+        <span className="inline-flex items-center gap-1.5"><Pencil size={13} />Editing message</span>
+        <button type="button" onClick={onCancel} aria-label="Cancel edit" className="p-0.5"><X size={14} /></button>
+      </div>
+      <textarea
+        rows={3}
+        autoFocus
+        value={body}
+        disabled={disabled || busy}
+        onChange={(event) => { setBody(event.target.value); setError(null); }}
+        onKeyDown={(event) => {
+          if ((event.ctrlKey || event.metaKey) && event.key === "Enter") submit(event as unknown as React.FormEvent);
+          if (event.key === "Escape") onCancel();
+        }}
+        className="w-full resize-none rounded-lg border border-[var(--ov-0f)] bg-[var(--ov-05)] p-2.5 text-sm text-[var(--text)]"
+      />
+      <div className="flex items-center justify-between pt-2">
+        <span className={`text-[11px] ${remaining < 0 ? "text-[#FF5B5B]" : "text-[var(--faint)]"}`}>{remaining} remaining</span>
+        <button type="submit" disabled={!canSubmit} className="inline-flex items-center gap-1 rounded-lg bg-[#4B6B76] px-3 py-1 text-xs font-semibold text-white disabled:opacity-40">
+          <SendHorizonal size={12} />{busy ? "Saving..." : "Save"}
+        </button>
+      </div>
+      {error && <p role="alert" className="mt-1 text-xs text-[#FF5B5B]">{error}</p>}
+    </form>
+  );
 }
 
 function ReplyComposer({ parent, disabled, onSubmit, onCancel }: ReplyComposerProps) {
@@ -131,6 +199,7 @@ interface CommentRowProps {
   disabled: boolean;
   isReply?: boolean;
   onStartReply?: (comment: Comment) => void;
+  onStartEdit?: (comment: Comment) => void;
   onPin?: (commentId: string) => void;
   onUnpin?: (commentId: string) => void;
   onDelete?: (commentId: string) => void;
@@ -149,6 +218,7 @@ function CommentRow({
   disabled,
   isReply,
   onStartReply,
+  onStartEdit,
   onPin,
   onUnpin,
   onDelete,
@@ -167,6 +237,18 @@ function CommentRow({
       </div>
     );
   }
+  if (comment.isDeleted && comment.deletedByAuthor) {
+    return (
+      <div className="flex gap-3">
+        <Avatar address="0x0000000000000000000000000000000000000000" small={isReply} />
+        <div className="min-w-0 flex-1 rounded-lg border border-dashed border-[var(--border)] bg-[var(--ov-05)] px-4 py-2">
+          <p className="text-xs italic text-[var(--faint)]">Message deleted</p>
+        </div>
+      </div>
+    );
+  }
+
+  const editable = canEditComment(comment, currentAddress);
 
   return (
     <div id={`comment-${comment.id}`} className={`group relative flex gap-3 rounded-xl p-2 -mx-2 ${comment.isPinned ? "border border-amber-500/20 bg-amber-500/[0.04]" : ""}`}>
@@ -176,12 +258,18 @@ function CommentRow({
           <span className="text-sm font-semibold text-[var(--text)] font-mono">{label}</span>
           {own && <span className="rounded-full bg-[#4B6B7620] px-2 py-0.5 text-[10px] text-[#4B6B76]">you</span>}
           {comment.isPinned && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-600"><Pin size={10} />Pinned</span>}
-          <RelativeTime date={comment.createdAt} className="ml-auto shrink-0 text-xs text-[var(--faint)]" />
+          <span className="ml-auto shrink-0 inline-flex items-center gap-1.5 text-xs text-[var(--faint)]">
+            {comment.editedAt && <span className="italic">(edited)</span>}
+            <RelativeTime date={comment.createdAt} />
+          </span>
         </div>
         <p className="mt-1 text-sm leading-relaxed text-[var(--muted)] break-words">{comment.body}</p>
         <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[var(--faint)]">
-          {onStartReply && !disabled && (
+          {onStartReply && !disabled && !comment.isDeleted && (
             <button type="button" onClick={() => onStartReply(comment)} className="inline-flex items-center gap-1 font-medium hover:text-[var(--text)]"><Reply size={13} />Reply</button>
+          )}
+          {own && editable && onStartEdit && !disabled && (
+            <button type="button" onClick={() => onStartEdit(comment)} className="inline-flex items-center gap-1 font-medium hover:text-[var(--text)]"><Pencil size={12} />Edit</button>
           )}
           {canPin && (
             comment.isPinned ? (
@@ -190,7 +278,7 @@ function CommentRow({
               <button type="button" onClick={() => onPin?.(comment.id)} disabled={pinnedCount >= MAX_PINNED_COMMENTS} className="inline-flex items-center gap-1 font-medium disabled:opacity-40"><Pin size={13} />Pin</button>
             )
           )}
-          {(canModerate || own) && onDelete && (
+          {own && onDelete && !comment.isDeleted && (
             <button type="button" onClick={() => onDelete(comment.id)} className="ml-auto inline-flex items-center gap-1 font-medium hover:text-[#FF5B5B]"><Trash2 size={12} />Delete</button>
           )}
           {isOrganizer && !own && (
@@ -242,6 +330,7 @@ export default function DiscussionThread({
   canPin = false,
   disabled = false,
   onReply,
+  onEditComment,
   onPin,
   onUnpin,
   onDeleteComment,
@@ -250,6 +339,7 @@ export default function DiscussionThread({
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, 250);
   const [activeReply, setActiveReply] = useState<Comment | null>(null);
+  const [activeEdit, setActiveEdit] = useState<Comment | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const moderation = useCircleModeration({ circleId, organizerAddress, onModerationAction });
 
@@ -260,7 +350,8 @@ export default function DiscussionThread({
       comment.body.toLowerCase().includes(query) ||
       (comment.displayName ?? "").toLowerCase().includes(query) ||
       comment.author.toLowerCase().includes(query);
-    const visible = comments.filter((comment) => !comment.isDeleted && matches(comment));
+    // Keep author-deleted messages visible as placeholders; hide other hard-deleted items.
+    const visible = comments.filter((comment) => (!comment.isDeleted || comment.deletedByAuthor) && matches(comment));
     const map = new Map(visible.map((comment) => [comment.id, comment]));
     const roots: Comment[] = [];
     const replies = new Map<string, Comment[]>();
@@ -303,22 +394,27 @@ export default function DiscussionThread({
             const isCollapsed = collapsed.has(root.id);
             return (
               <li key={root.id} className="border-b border-[var(--ov-0a)] pb-6 last:border-b-0">
-                <CommentRow
-                  comment={root}
-                  currentAddress={currentAddress}
-                  canModerate={canModerate}
-                  canPin={canPin}
-                  pinnedCount={pinned.length}
-                  disabled={disabled}
-                  onStartReply={onReply && !disabled ? setActiveReply : undefined}
-                  onPin={onPin}
-                  onUnpin={onUnpin}
-                  onDelete={onDeleteComment}
-                  isOrganizer={moderation.isOrganizer(root.author)}
-                  isMuted={moderation.isMuted(root.author)}
-                  onRemoveMessage={(id, author, reason) => moderation.removeMessage(id, author, reason)}
-                  onMuteParticipant={(address, reason) => moderation.muteParticipant(address, reason)}
-                />
+                {activeEdit?.id === root.id && onEditComment ? (
+                  <EditComposer comment={root} disabled={disabled} onSubmit={onEditComment} onCancel={() => setActiveEdit(null)} />
+                ) : (
+                  <CommentRow
+                    comment={root}
+                    currentAddress={currentAddress}
+                    canModerate={canModerate}
+                    canPin={canPin}
+                    pinnedCount={pinned.length}
+                    disabled={disabled}
+                    onStartReply={onReply && !disabled ? (c) => { setActiveEdit(null); setActiveReply(c); } : undefined}
+                    onStartEdit={onEditComment && !disabled ? (c) => { setActiveReply(null); setActiveEdit(c); } : undefined}
+                    onPin={onPin}
+                    onUnpin={onUnpin}
+                    onDelete={onDeleteComment}
+                    isOrganizer={moderation.isOrganizer(root.author)}
+                    isMuted={moderation.isMuted(root.author)}
+                    onRemoveMessage={(id, author, reason) => moderation.removeMessage(id, author, reason)}
+                    onMuteParticipant={(address, reason) => moderation.muteParticipant(address, reason)}
+                  />
+                )}
                 {threadReplies.length > 0 && (
                   <div className="ml-6 mt-2 sm:ml-11">
                     <button type="button" onClick={() => toggle(root.id)} className="inline-flex items-center gap-1 text-xs font-medium text-[#4B6B76]">
@@ -328,24 +424,29 @@ export default function DiscussionThread({
                     {!isCollapsed && (
                       <div id={`replies-${root.id}`} className="mt-3 space-y-3 border-l border-[var(--ov-0f)] pl-4">
                         {threadReplies.map((reply) => (
-                          <CommentRow
-                            key={reply.id}
-                            comment={reply}
-                            currentAddress={currentAddress}
-                            canModerate={canModerate}
-                            canPin={canPin}
-                            pinnedCount={pinned.length}
-                            disabled={disabled}
-                            isReply
-                            onStartReply={onReply && !disabled ? setActiveReply : undefined}
-                            onPin={onPin}
-                            onUnpin={onUnpin}
-                            onDelete={onDeleteComment}
-                            isOrganizer={moderation.isOrganizer(reply.author)}
-                            isMuted={moderation.isMuted(reply.author)}
-                            onRemoveMessage={(id, author, reason) => moderation.removeMessage(id, author, reason)}
-                            onMuteParticipant={(address, reason) => moderation.muteParticipant(address, reason)}
-                          />
+                          activeEdit?.id === reply.id && onEditComment ? (
+                            <EditComposer key={reply.id} comment={reply} disabled={disabled} onSubmit={onEditComment} onCancel={() => setActiveEdit(null)} />
+                          ) : (
+                            <CommentRow
+                              key={reply.id}
+                              comment={reply}
+                              currentAddress={currentAddress}
+                              canModerate={canModerate}
+                              canPin={canPin}
+                              pinnedCount={pinned.length}
+                              disabled={disabled}
+                              isReply
+                              onStartReply={onReply && !disabled ? (c) => { setActiveEdit(null); setActiveReply(c); } : undefined}
+                              onStartEdit={onEditComment && !disabled ? (c) => { setActiveReply(null); setActiveEdit(c); } : undefined}
+                              onPin={onPin}
+                              onUnpin={onUnpin}
+                              onDelete={onDeleteComment}
+                              isOrganizer={moderation.isOrganizer(reply.author)}
+                              isMuted={moderation.isMuted(reply.author)}
+                              onRemoveMessage={(id, author, reason) => moderation.removeMessage(id, author, reason)}
+                              onMuteParticipant={(address, reason) => moderation.muteParticipant(address, reason)}
+                            />
+                          )
                         ))}
                       </div>
                     )}

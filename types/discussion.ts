@@ -23,10 +23,14 @@ export interface Comment {
   pinnedBy?: string;
   /** Whether the comment has been moderated/deleted. */
   isDeleted?: boolean;
+  /** Whether the author deleted their own message. */
+  deletedByAuthor?: boolean;
   /** Whether this message has been removed by an organizer */
   isRemoved?: boolean;
   /** Who removed this message (if removed) */
   removedBy?: string;
+  /** Last edit timestamp. */
+  editedAt?: Date;
 }
 
 export interface PollOption {
