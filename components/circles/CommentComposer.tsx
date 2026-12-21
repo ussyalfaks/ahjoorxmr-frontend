@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ImagePlus, SendHorizonal, X } from "lucide-react";
+import { CircleHelp, ImagePlus, SendHorizonal, X } from "lucide-react";
 import { COMMENT_MAX_LENGTH, type CommentAttachment } from "@/types/discussion";
 
 interface CommentComposerProps {
@@ -37,6 +37,7 @@ export default function CommentComposer({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<CommentAttachment[]>([]);
+  const [showHelp, setShowHelp] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -229,6 +230,27 @@ export default function CommentComposer({
               <span className="hidden sm:inline">Image</span>
               <span className="text-[10px] text-[var(--faint)]">{attachments.length}/{MAX_IMAGES}</span>
             </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowHelp((v) => !v)}
+                className="inline-flex items-center gap-1 text-xs text-[var(--muted)] hover:text-[var(--text)]"
+                aria-label="Formatting help"
+                aria-expanded={showHelp}
+                title="Formatting help"
+              >
+                <CircleHelp size={15} />
+                <span className="hidden sm:inline">Format</span>
+              </button>
+              {showHelp && (
+                <div className="absolute left-0 top-7 z-20 w-64 rounded-lg border border-[var(--ov-0f)] bg-[var(--content)] p-3 text-[11px] text-[var(--muted)] shadow-lg">
+                  <p className="mb-1 font-semibold text-[var(--text)]">Formatting</p>
+                  <p><code>**bold**</code> · <code>*italic*</code></p>
+                  <p><code>`code`</code> · <code>[link](url)</code></p>
+                  <p><code>- item</code> or <code>1. item</code> for lists</p>
+                </div>
+              )}
+            </div>
           </div>
 
           <button

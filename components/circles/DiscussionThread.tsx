@@ -25,6 +25,7 @@ import RelativeTime from "@/components/ui/RelativeTime";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { ModerationMenu, RemovedMessagePlaceholder } from "./ModerationMenu";
+import MessageContent from "./MessageContent";
 
 function truncateAddress(address: string): string {
   return address.length <= 12 ? address : `${address.slice(0, 6)}...${address.slice(-4)}`;
@@ -263,7 +264,7 @@ function CommentRow({
             <RelativeTime date={comment.createdAt} />
           </span>
         </div>
-        {comment.body && <p className="mt-1 text-sm leading-relaxed text-[var(--muted)] break-words">{comment.body}</p>}
+        {comment.body && <MessageContent body={comment.body} />}
         {comment.attachments && comment.attachments.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-2">
             {comment.attachments.map((att) => (
