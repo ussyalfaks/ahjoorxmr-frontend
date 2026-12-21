@@ -521,5 +521,245 @@ describe("WalletContext", () => {
 
       expect(result.current.linkedWallets[0].hasUsdcTrustline).toBe(true);
     });
+
+    it("setActiveWallet does nothing when setting to non-existent wallet address", () => {
+      const initialWallets = [
+        {
+          address: FREIGHTER_TEST_ADDR,
+          walletId: "freighter" as WalletId,
+          balance: 50.0,
+          network: "testnet" as const,
+          hasUsdcTrustline: false,
+        },
+      ];
+
+      localStorage.setItem("ahjoor_linked_wallets", JSON.stringify(initialWallets));
+      localStorage.setItem("ahjoor_active_wallet", FREIGHTER_TEST_ADDR);
+
+      const { result } = renderHook(() => useWallet(), { wrapper });
+
+      act(() => {
+        result.current.setActiveWallet("GINVALIDADDRESS123");
+      });
+
+      // Active wallet should remain unchanged
+      expect(result.current.activeWalletAddress).toBe(FREIGHTER_TEST_ADDR);
+      expect(localStorage.getItem("ahjoor_active_wallet")).toBe(FREIGHTER_TEST_ADDR);
+    });
+
+    it("setWalletNetwork does nothing when wallet address is not found", () => {
+      const initialWallets = [
+        {
+          address: FREIGHTER_TEST_ADDR,
+          walletId: "freighter" as WalletId,
+          balance: 50.0,
+          network: "testnet" as const,
+          hasUsdcTrustline: false,
+        },
+      ];
+      localStorage.setItem("ahjoor_linked_wallets", JSON.stringify(initialWallets));
+
+      const { result } = renderHook(() => useWallet(), { wrapper });
+
+      act(() => {
+        result.current.setWalletNetwork("GINVALIDADDRESS123", "mainnet");
+      });
+
+      // Existing wallet network should remain unchanged
+      expect(result.current.linkedWallets[0].network).toBe("testnet");
+    });
+
+    it("addUsdcTrustline does nothing when wallet address is not found", () => {
+      const initialWallets = [
+        {
+          address: FREIGHTER_TEST_ADDR,
+          walletId: "freighter" as WalletId,
+          balance: 50.0,
+          network: "testnet" as const,
+          hasUsdcTrustline: false,
+        },
+      ];
+      localStorage.setItem("ahjoor_linked_wallets", JSON.stringify(initialWallets));
+
+      const { result } = renderHook(() => useWallet(), { wrapper });
+
+      act(() => {
+        result.current.addUsdcTrustline("GINVALIDADDRESS123");
+      });
+
+      // Existing wallet trustline flag should remain unchanged
+      expect(result.current.linkedWallets[0].hasUsdcTrustline).toBe(false);
+    });
+  });
+
+  describe("Balance fetching and updates", () => {
+    it("successfully fetches and updates balance from Horizon", async () => {
+      (window as unknown as Record<string, unknown>).freighter = {};
+      vi.mocked(freighterApi.isConnected).mockResolvedValue({ isConnected: true });
+      vi.mocked(freighterApi.requestAccess).mockResolvedValue({
+        address: FREIGHTER_TEST_ADDR,
+      });
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: async () => ({
+            balances: [{ asset_type: "native", balance: "543.2100000" }],
+          }),
+        })
+      );
+
+      const { result } = renderHook(() => useWallet(), { wrapper });
+
+      await act(async () => {
+        await result.current.connect("freighter");
+      });
+
+      expect(result.current.linkedWallets[0].balance).toBe(543.21);
+      expect(fetch).toHaveBeenCalledWith(
+        expect.stringContaining(FREIGHTER_TEST_ADDR)
+      );
+    });
+
+    it("handles Horizon API failure gracefully and sets balance to 0", async () => {
+      (window as unknown as Record<string, unknown>).freighter = {};
+      vi.mocked(freighterApi.isConnected).mockResolvedValue({ isConnected: true });
+      vi.mocked(freighterApi.requestAccess).mockResolvedValue({
+        address: FREIGHTER_TEST_ADDR,
+      });
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: false,
+          status: 404,
+          statusText: "Not Found",
+        })
+      );
+
+      const { result } = renderHook(() => useWallet(), { wrapper });
+
+      await act(async () => {
+        await result.current.connect("freighter");
+      });
+
+      expect(result.current.linkedWallets[0].balance).toBe(0);
+      expect(result.current.isConnected).toBe(true);
+    });
+
+    it("handles malformed Horizon response gracefully", async () => {
+      (window as unknown as Record<string, unknown>).freighter = {};
+      vi.mocked(freighterApi.isConnected).mockResolvedValue({ isConnected: true });
+      vi.mocked(freighterApi.requestAccess).mockResolvedValue({
+        address: FREIGHTER_TEST_ADDR,
+      });
+
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: async () => ({}), // Missing balances array
+        })
+      );
+
+      const { result } = renderHook(() => useWallet(), { wrapper });
+
+      await act(async () => {
+        await result.current.connect("freighter");
+      });
+
+      expect(result.current.linkedWallets[0].balance).toBe(0);
+      expect(result.current.isConnected).toBe(true);
+    });
+  });
+
+  describe("Multiple wallet management", () => {
+    it("connects multiple different wallets and maintains them all in linkedWallets", async () => {
+      // Connect first wallet (Freighter)
+      (window as unknown as Record<string, unknown>).freighter = {};
+      vi.mocked(freighterApi.isConnected).mockResolvedValue({ isConnected: true });
+      vi.mocked(freighterApi.requestAccess).mockResolvedValue({
+        address: FREIGHTER_TEST_ADDR,
+      });
+
+      const { result } = renderHook(() => useWallet(), { wrapper });
+
+      await act(async () => {
+        await result.current.connect("freighter");
+      });
+
+      expect(result.current.linkedWallets).toHaveLength(1);
+      expect(result.current.activeWalletAddress).toBe(FREIGHTER_TEST_ADDR);
+
+      // Connect second wallet (Albedo via kit)
+      vi.mocked(StellarWalletsKit.getAddress).mockResolvedValue({
+        address: SECOND_TEST_ADDR,
+      });
+
+      await act(async () => {
+        await result.current.connect("albedo");
+      });
+
+      expect(result.current.linkedWallets).toHaveLength(2);
+      expect(result.current.activeWalletAddress).toBe(SECOND_TEST_ADDR);
+      expect(result.current.linkedWallets[0].address).toBe(FREIGHTER_TEST_ADDR);
+      expect(result.current.linkedWallets[1].address).toBe(SECOND_TEST_ADDR);
+    });
+
+    it("switches between multiple linked wallets correctly", () => {
+      const initialWallets = [
+        {
+          address: FREIGHTER_TEST_ADDR,
+          walletId: "freighter" as WalletId,
+          balance: 100.0,
+          network: "testnet" as const,
+          hasUsdcTrustline: true,
+        },
+        {
+          address: SECOND_TEST_ADDR,
+          walletId: "albedo" as WalletId,
+          balance: 200.0,
+          network: "mainnet" as const,
+          hasUsdcTrustline: false,
+        },
+        {
+          address: THIRD_TEST_ADDR,
+          walletId: "xbull" as WalletId,
+          balance: 300.0,
+          network: "testnet" as const,
+          hasUsdcTrustline: true,
+        },
+      ];
+
+      localStorage.setItem("ahjoor_linked_wallets", JSON.stringify(initialWallets));
+      localStorage.setItem("ahjoor_active_wallet", FREIGHTER_TEST_ADDR);
+
+      const { result } = renderHook(() => useWallet(), { wrapper });
+
+      // Verify initial state
+      expect(result.current.activeWalletAddress).toBe(FREIGHTER_TEST_ADDR);
+      expect(result.current.walletName).toBe("Freighter");
+      expect(result.current.network).toBe("testnet");
+
+      // Switch to second wallet
+      act(() => {
+        result.current.setActiveWallet(SECOND_TEST_ADDR);
+      });
+
+      expect(result.current.activeWalletAddress).toBe(SECOND_TEST_ADDR);
+      expect(result.current.walletName).toBe("Albedo");
+      expect(result.current.network).toBe("mainnet");
+      expect(result.current.address).toBe(SECOND_TEST_ADDR);
+
+      // Switch to third wallet
+      act(() => {
+        result.current.setActiveWallet(THIRD_TEST_ADDR);
+      });
+
+      expect(result.current.activeWalletAddress).toBe(THIRD_TEST_ADDR);
+      expect(result.current.walletName).toBe("xBull");
+      expect(result.current.network).toBe("testnet");
+    });
   });
 });
