@@ -319,6 +319,7 @@ function AutoLogoutSection() {
 function SettingsContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const tabParam = searchParams.get("tab") as SettingsTab | null;
   const [activeTab, setActiveTab] = useState<SettingsTab>(tabParam ?? "general");
   const [profile, setProfile] = useState<StoredProfileSettings>(defaultProfileSettings);
@@ -492,11 +493,20 @@ function SettingsContent() {
           <p className="text-xs text-[var(--muted)] leading-relaxed">
             These actions are irreversible. Please proceed with caution.
           </p>
-          <button className="px-4 py-2 rounded-lg border border-red-500/40 text-red-500 text-sm font-semibold hover:bg-red-500/10 transition-colors">
+          <button
+            onClick={() => setShowDeleteModal(true)}
+            className="px-4 py-2 rounded-lg border border-red-500/40 text-red-500 text-sm font-semibold hover:bg-red-500/10 transition-colors"
+          >
             Delete account
           </button>
         </section>
       )}
+
+      <DeleteAccountModal
+        isOpen={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+        walletAddress={connectedAddress}
+      />
 
       <div className="flex items-center gap-2 text-xs text-[var(--muted)]">
         <HelpCircle size={14} aria-hidden="true" />
@@ -516,5 +526,8 @@ export default function SettingsPage() {
     <Suspense fallback={<div className="p-6 text-sm text-[var(--muted)]">Loading settings…</div>}>
       <SettingsContent />
     </Suspense>
+  );
+}
+e>
   );
 }
