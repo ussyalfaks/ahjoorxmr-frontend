@@ -15,6 +15,7 @@ import {
   type PayoutStatus,
 } from "@/data/payouts";
 import { useLoadMore } from "@/hooks/useLoadMore";
+import { PayoutConfirmationCell } from "@/components/circles/PayoutReceiptConfirmation";
 
 // ---------------------------------------------------------------------------
 // Local formatting helpers (screen-only variants, keep in sync with data/payouts.ts)
@@ -322,6 +323,9 @@ export default function PayoutsPage() {
                       Status
                     </th>
                     <th scope="col" className="px-6 py-4 font-medium">
+                      Receipt confirmed
+                    </th>
+                    <th scope="col" className="px-6 py-4 font-medium">
                       <span className="sr-only">Share</span>
                     </th>
                     <th scope="col" className="px-6 py-4 font-medium">
@@ -371,6 +375,18 @@ export default function PayoutsPage() {
                           )}
                           {payout.status}
                         </span>
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        {payout.status === "completed" && (payout.circleId ?? payout.circle_id) ? (
+                          <PayoutConfirmationCell
+                            circleId={(payout.circleId ?? payout.circle_id) as string}
+                            round={payout.round_number}
+                            paidAt={payout.payout_date}
+                            recipient={payout.recipient}
+                          />
+                        ) : (
+                          <span className="text-xs text-[var(--muted)]">—</span>
+                        )}
                       </td>
                       <td className="px-6 py-4 text-sm">
                         <ShareMilestoneButton

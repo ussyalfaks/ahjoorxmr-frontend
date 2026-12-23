@@ -1,4 +1,4 @@
-import { type LucideIcon, Award, Bell, FileText, HelpCircle, Lock, Settings, Target, Trophy, Users, Wallet } from "lucide-react";
+import { type LucideIcon, Award, Bell, FileText, HelpCircle, Lock, MessageSquare, Settings, Target, Trophy, Users, Wallet } from "lucide-react";
 
 export const NAV_ITEMS: { href: string; label: string; icon: LucideIcon; spotlight?: string }[] = [
   { href: "/dashboard/circles", label: "Circles", icon: Users },
@@ -11,6 +11,7 @@ export const NAV_ITEMS: { href: string; label: string; icon: LucideIcon; spotlig
   { href: "/dashboard/achievements", label: "Achievements", icon: Award },
   { href: "/dashboard/leaderboard", label: "Leaderboard", icon: Trophy },
   { href: "/dashboard/notifications", label: "Notifications", icon: Bell },
+  { href: "/dashboard/messages", label: "Messages", icon: MessageSquare },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
   { href: "/help", label: "Help Center", icon: HelpCircle },
 ];

@@ -21,9 +21,11 @@ interface ReportIssueModalProps {
   /** Round the report is filed against. */
   round: number;
   onSubmit: (submission: ReportIssueSubmission) => Promise<void> | void;
+  /** Reason preselected when the modal opens (e.g. from a payout dispute). */
+  initialReason?: DisputeReason;
 }
 
-const REASONS: DisputeReason[] = ["missed_payment", "wrong_amount", "other"];
+const REASONS: DisputeReason[] = ["missed_payment", "wrong_amount", "payout_not_received", "other"];
 const NOTE_MAX = 500;
 
 export default function ReportIssueModal({
@@ -32,8 +34,9 @@ export default function ReportIssueModal({
   circleName,
   round,
   onSubmit,
+  initialReason = "missed_payment",
 }: ReportIssueModalProps) {
-  const [reason, setReason] = useState<DisputeReason>("missed_payment");
+  const [reason, setReason] = useState<DisputeReason>(initialReason);
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -42,10 +45,10 @@ export default function ReportIssueModal({
 
   useEffect(() => {
     if (!open) return;
-    setReason("missed_payment");
+    setReason(initialReason);
     setNote("");
     setSubmitting(false);
-  }, [open]);
+  }, [open, initialReason]);
 
   if (!open) return null;
 

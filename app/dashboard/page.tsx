@@ -6,6 +6,7 @@ import { ArrowUpRight, Users, CheckCircle2, DollarSign, GripHorizontal, EyeOff, 
 import SavingsCard from "@/components/cards/SavingsCard";
 import SavingsGrowthChart from "@/components/charts/SavingsGrowthChart";
 import UpcomingPayoutsCalendar from "@/components/dashboard/UpcomingPayoutsCalendar";
+import UpcomingCommitmentsSummary from "@/components/dashboard/UpcomingCommitmentsSummary";
 import RecentAchievementCard from "@/components/dashboard/RecentAchievementCard";
 import TxConfirmModal, { TxType, type TxAttempt, type TxFailure } from "@/components/modals/TxConfirmModal";
 import FeatureSpotlight from "@/components/ui/FeatureSpotlight";
@@ -36,7 +37,7 @@ interface FailedDashboardTx extends TxFailure {
   amount: number;
 }
 
-type WidgetId = 'health-alerts' | 'stats' | 'balance-breakdown' | 'recent-achievement' | 'chart' | 'active-savings' | 'payouts-calendar';
+type WidgetId = 'health-alerts' | 'stats' | 'balance-breakdown' | 'recent-achievement' | 'chart' | 'active-savings' | 'payouts-calendar' | 'upcoming-commitments';
 
 interface WidgetLayout {
   id: WidgetId;
@@ -51,6 +52,7 @@ const DEFAULT_LAYOUT: WidgetLayout[] = [
   { id: 'chart', visible: true },
   { id: 'active-savings', visible: true },
   { id: 'payouts-calendar', visible: true },
+  { id: 'upcoming-commitments', visible: true },
 ];
 
 const WIDGET_TITLES: Record<WidgetId, string> = {
@@ -60,7 +62,8 @@ const WIDGET_TITLES: Record<WidgetId, string> = {
   'recent-achievement': 'Recent Achievement',
   'chart': 'Savings Growth',
   'active-savings': 'Active Savings',
-  'payouts-calendar': 'Upcoming Payouts'
+  'payouts-calendar': 'Upcoming Payouts',
+  'upcoming-commitments': 'Upcoming Commitments',
 };
 
 /**
@@ -387,6 +390,8 @@ export default function DashboardOverviewPage() {
         );
       case 'payouts-calendar':
         return <UpcomingPayoutsCalendar circles={circles} />;
+      case 'upcoming-commitments':
+        return <UpcomingCommitmentsSummary circles={circles} />;
       default:
         return null;
     }

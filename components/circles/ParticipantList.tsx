@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import RelativeTime from "@/components/ui/RelativeTime";
+import Identicon from "@/components/ui/Identicon";
+import MessageMemberButton from "@/components/messages/MessageMemberButton";
 import {
   clearOrganizerNote,
   getOrganizerNotes,
@@ -65,27 +67,12 @@ function truncateAddress(address: string) {
 }
 
 /**
- * Deterministic placeholder avatar derived from the address, so each
- * participant gets a stable, distinct color without an external dependency.
- * Swap the inner div for an actual <Jazzicon /> if/when that package is
- * added to the project (e.g. `react-jazzicon`).
+ * Avatar for a participant: their custom avatar when one is set, otherwise a
+ * deterministic identicon generated locally from the address (see
+ * lib/identicon.ts), so member lists stay easy to scan.
  */
-export function Avatar({ address }: { address: string }) {
-  const hue = useMemo(() => {
-    let hash = 0;
-    for (let i = 0; i < address.length; i++) {
-      hash = address.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    return Math.abs(hash) % 360;
-  }, [address]);
-
-  return (
-    <div
-      aria-hidden
-      className="h-8 w-8 shrink-0 rounded-full"
-      style={{ backgroundColor: `hsl(${hue}, 65%, 55%)` }}
-    />
-  );
+export function Avatar({ address, src, size = 32 }: { address: string; src?: string | null; size?: number }) {
+  return <Identicon address={address} src={src} size={size} />;
 }
 
 function StatusBadge({ status }: { status: Participant["status"] }) {
@@ -431,6 +418,7 @@ export function ParticipantList({
                     <Link href={`/dashboard/profile/${encodeURIComponent(participant.address)}`} className="font-mono text-sm text-gray-800 hover:underline dark:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76]">
                       {truncateAddress(participant.address)}
                     </Link>
+                    <MessageMemberButton address={participant.address} compact />
                   </div>
                 </td>
                 <td className="px-4 py-3">
