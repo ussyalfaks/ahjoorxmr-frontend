@@ -6,6 +6,8 @@ export interface ParticipantProfile {
   circlesCompleted: number;
   disputes: number;
   memberSince: string;
+  bio?: string;
+  socialLinks?: string[];
 }
 
 const CURRENT_WALLET = "0x23g43gdaa8f2c5b1e9d0f7a34bc6e12d8a9f5c3b";
@@ -19,6 +21,8 @@ const MOCK_PROFILES: Record<string, ParticipantProfile> = {
     circlesCompleted: 4,
     disputes: 1,
     memberSince: "January 2024",
+    bio: "Building emergency & family savings circles on Stellar. Always on time.",
+    socialLinks: ["https://x.com/emeka_saves", "https://github.com/emeka"],
   },
   "0xamina5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b": {
     address: "0xamina5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b",
@@ -28,6 +32,8 @@ const MOCK_PROFILES: Record<string, ParticipantProfile> = {
     circlesCompleted: 3,
     disputes: 0,
     memberSince: "March 2024",
+    bio: "Community organizer and long-term ROSCA participant.",
+    socialLinks: ["https://x.com/amina_stellar"],
   },
   [CURRENT_WALLET]: {
     address: CURRENT_WALLET,
