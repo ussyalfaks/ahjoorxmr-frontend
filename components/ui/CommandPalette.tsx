@@ -16,12 +16,14 @@ import {
   type LucideIcon,
   FileText,
   Target,
+  History,
 } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { useRecentlyViewedCircles } from "@/hooks/useRecentlyViewedCircles";
 
 export const OPEN_COMMAND_PALETTE_EVENT = "ahjoor:open-command-palette";
 
-type Group = "Circles" | "Actions" | "Pages";
+type Group = "Recent" | "Circles" | "Actions" | "Pages";
 
 interface PaletteItem {
   id: string;
@@ -61,7 +63,7 @@ const PAGES: PaletteItem[] = [
 ];
 
 const ALL_ITEMS: PaletteItem[] = [...MOCK_CIRCLES, ...ACTIONS, ...PAGES];
-const GROUP_ORDER: Group[] = ["Circles", "Actions", "Pages"];
+const GROUP_ORDER: Group[] = ["Recent", "Circles", "Actions", "Pages"];
 
 /** Substring matches rank above ordered-subsequence fuzzy matches; -1 means no match. */
 function matchScore(query: string, item: PaletteItem): number {
@@ -85,16 +87,32 @@ export default function CommandPalette() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const { recentlyViewed, clearRecentlyViewed } = useRecentlyViewedCircles();
 
   const close = useCallback(() => setOpen(false), []);
 
+  // Recently viewed circles (#419) are listed first while the query is empty.
+  const recentItems = useMemo<PaletteItem[]>(
+    () =>
+      recentlyViewed.map((entry) => ({
+        id: `recent-${entry.id}`,
+        group: "Recent",
+        label: entry.name,
+        sublabel: "Recently viewed",
+        icon: History,
+        href: `/dashboard/circles/${entry.id}`,
+      })),
+    [recentlyViewed]
+  );
+
   const results = useMemo(() => {
+    if (!query.trim()) return [...recentItems, ...ALL_ITEMS];
     const scored = ALL_ITEMS
       .map((item) => ({ item, score: matchScore(query, item) }))
       .filter(({ score }) => score >= 0)
       .sort((a, b) => b.score - a.score);
     return scored.map(({ item }) => item);
-  }, [query]);
+  }, [query, recentItems]);
 
   const grouped = useMemo(() => {
     return GROUP_ORDER.map((group) => ({
@@ -213,9 +231,20 @@ export default function CommandPalette() {
           ) : (
             grouped.map(({ group, items }) => (
               <div key={group} className="mb-1 last:mb-0">
-                <p className="px-4 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--faint)]">
-                  {group}
-                </p>
+                <div className="flex items-center justify-between px-4 pt-2 pb-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--faint)]">
+                    {group}
+                  </p>
+                  {group === "Recent" && (
+                    <button
+                      type="button"
+                      onClick={clearRecentlyViewed}
+                      className="text-[11px] text-[var(--muted)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76] rounded"
+                    >
+                      Clear history
+                    </button>
+                  )}
+                </div>
                 {items.map((item) => {
                   const Icon = item.icon;
                   const isActive = item.id === activeId;

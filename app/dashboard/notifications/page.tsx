@@ -2,6 +2,8 @@
 
 import { useState, useCallback, useEffect, useMemo } from "react";
 import { useUndoableRemoval } from "@/hooks/useUndoableRemoval";
+import { useToast, UNDO_TOAST_DURATION_MS } from "@/components/ui/Toast";
+import SwipeableNotificationRow from "@/components/notifications/SwipeableNotificationRow";
 import Link from "next/link";
 import {
   Bell,
@@ -27,6 +29,8 @@ import { NOTIFICATION_CATEGORIES } from "@/types/notification";
 import { MOCK_NOTIFICATIONS } from "@/data/notifications";
 import RelativeTime from "@/components/ui/RelativeTime";
 import { useLoadMore } from "@/hooks/useLoadMore";
+import PullToRefresh from "@/components/ui/PullToRefresh";
+import { queryKeys } from "@/lib/queryKeys";
 import {
   getActiveNotificationSnoozes,
   getExpiredNotificationIds,
@@ -35,6 +39,11 @@ import {
   restoreNotification,
   snoozeNotification,
 } from "@/lib/notifications";
+import {
+  NOTIFICATION_GROUPING_STORAGE_KEY,
+  selectNotificationGroups,
+  type NotificationGroup,
+} from "@/lib/notificationGroups";
 
 const TYPE_CONFIG: Record<
   NotificationType,
@@ -69,6 +78,9 @@ export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<Notification[]>(MOCK_NOTIFICATIONS);
   const [selectedFilter, setSelectedFilter] = useState<NotificationCategory>("all");
   const [snoozedUntil, setSnoozedUntil] = useState<Record<string, number>>({});
+  const [groupingEnabled, setGroupingEnabled] = useState(true);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
+  const { showToast, dismissToast } = useToast();
 
   useEffect(() => {
     const stored = JSON.parse(localStorage.getItem("ahjoorxmr:notifications") ?? "[]") as Array<Omit<Notification, "timestamp"> & { timestamp: string }>;
@@ -123,20 +135,17 @@ export default function NotificationsPage() {
     [notifications, snoozedIds]
   );
 
-  // Filter notifications based on selected category
-  const filteredNotifications = useMemo(() => {
-    if (selectedFilter === "snoozed") {
-      return notifications.filter((n) => snoozedIds.has(n.id) && !isPending(n.id));
-    }
-    const types = NOTIFICATION_CATEGORIES[selectedFilter];
-    return notifications.filter((n) => types.includes(n.type) && !snoozedIds.has(n.id) && !isPending(n.id));
-  }, [notifications, selectedFilter, isPending, snoozedIds]);
-
-  // Sort by date descending (newest first)
-  const sortedNotifications = useMemo(
-    () => [...filteredNotifications].sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime()),
-    [filteredNotifications]
-  );
+  // Filter by category (snoozed notifications only show under "Snoozed"),
+  // then group repeated notifications. Groups are sorted newest first.
+  const notificationGroups = useMemo(() => {
+    const inFilter =
+      selectedFilter === "snoozed"
+        ? notifications.filter((n) => snoozedIds.has(n.id))
+        : notifications.filter(
+            (n) => NOTIFICATION_CATEGORIES[selectedFilter].includes(n.type) && !snoozedIds.has(n.id)
+          );
+    return selectNotificationGroups(inFilter, groupingEnabled).filter((group) => !isPending(group.id));
+  }, [notifications, selectedFilter, snoozedIds, groupingEnabled, isPending]);
 
   const { visibleCount, hasMore, loadMore, sentinelRef, announcement } = useLoadMore(
     notificationGroups.length,
@@ -156,8 +165,37 @@ export default function NotificationsPage() {
     );
   }, []);
 
+  // #418: explicit "mark as read" (button or swipe right). Unlike opening the
+  // notification, this is easy to trigger by accident on a swipe, so it gets
+  // the same undo toast as deleting.
+  const markGroupAsReadWithUndo = useCallback(
+    (group: NotificationGroup) => {
+      const unreadIds = group.notifications.filter((n) => !n.read).map((n) => n.id);
+      if (unreadIds.length === 0) return;
+      markGroupAsRead(unreadIds);
+      const toastId = showToast({
+        title: "Marked as read",
+        message: group.count === 1 ? group.latest.title : `${group.count} notifications marked as read`,
+        variant: "info",
+        durationMs: UNDO_TOAST_DURATION_MS,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            dismissToast(toastId);
+            setNotifications((prev) =>
+              prev.map((notification) =>
+                unreadIds.includes(notification.id) ? { ...notification, read: false } : notification
+              )
+            );
+          },
+        },
+      });
+    },
+    [markGroupAsRead, showToast, dismissToast],
+  );
+
   const deleteNotification = useCallback(
-    (group: ReturnType<typeof selectNotificationGroups>[number]) => {
+    (group: NotificationGroup) => {
       const ids = new Set(group.notifications.map((notification) => notification.id));
       removeWithUndo(group.id, {
         title: group.count === 1 ? "Notification dismissed" : "Notification group dismissed",
@@ -168,18 +206,28 @@ export default function NotificationsPage() {
     [removeWithUndo],
   );
 
-  const handleSnooze = (notificationId: string, value: string) => {
+  const toggleGroup = useCallback((groupId: string) => {
+    setExpandedGroups((current) => {
+      const next = new Set(current);
+      if (next.has(groupId)) next.delete(groupId);
+      else next.add(groupId);
+      return next;
+    });
+  }, []);
+
+  const handleSnooze = (notificationIds: string[], value: string) => {
     const option = NOTIFICATION_SNOOZE_OPTIONS.find((candidate) => candidate.label === value);
-    if (option) snoozeNotification(notificationId, option.ms);
+    if (option) notificationIds.forEach((id) => snoozeNotification(id, option.ms));
   };
 
-  const handleRestore = (notificationId: string) => restoreNotification(notificationId);
+  const handleRestore = (notificationIds: string[]) => notificationIds.forEach((id) => restoreNotification(id));
 
   const handleFilterChange = (filter: NotificationCategory) => {
     setSelectedFilter(filter);
   };
 
   if (notifications.length === 0) {
+
     return (
       <div className="space-y-8 pb-20 md:pb-0">
         <div className="flex items-center mb-6">
@@ -211,6 +259,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="space-y-8 pb-20 md:pb-0">
+      <PullToRefresh queries={[queryKeys.notifications.all()]} />
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-2">
@@ -259,6 +308,10 @@ export default function NotificationsPage() {
         )}
       </div>
 
+      <p className="text-xs text-[var(--faint)] md:hidden">
+        Swipe left to delete, swipe right to mark as read.
+      </p>
+
       {/* Notifications List */}
       <div className="space-y-2 bg-[var(--content)] rounded-3xl overflow-hidden">
         {visibleGroups.length === 0 ? (
@@ -272,117 +325,137 @@ export default function NotificationsPage() {
             const { icon: Icon, color } = TYPE_CONFIG[notification.type];
             const expanded = expandedGroups.has(group.id);
             const memberIds = group.notifications.map((member) => member.id);
+            const snoozed = selectedFilter === "snoozed";
             return (
-              <div
+              <SwipeableNotificationRow
                 key={group.id}
-                className={`border-b border-[var(--ov-0f)] last:border-b-0 ${
-                  !group.read ? "bg-[var(--ov-03)]" : ""
-                }`}
+                onSwipeDelete={() => deleteNotification(group)}
+                onSwipeMarkRead={group.read ? undefined : () => markGroupAsReadWithUndo(group)}
+                className="border-b border-[var(--ov-0f)] last:border-b-0"
               >
-                <div className="flex items-start gap-4 p-4 md:p-5 hover:bg-[var(--modal)] transition-colors">
-                  <div
-                    className={`w-10 h-10 rounded-lg bg-[var(--ov-0a)] flex items-center justify-center shrink-0 mt-0.5 ${color}`}
-                  >
-                    <Icon size={18} aria-hidden="true" />
-                  </div>
-
-                  <Link
-                    href={notification.href}
-                    onClick={() => markGroupAsRead(memberIds)}
-                    className="flex-1 min-w-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76] rounded"
-                  >
-                    <div className="flex items-start justify-between gap-3 mb-1">
-                      <p className="text-sm font-semibold text-[var(--text)] group-hover:text-[#4B6B76] transition-colors">
-                        {notification.title}
-                      </p>
-                      {!group.read && (
-                        <span
-                          className="w-2.5 h-2.5 rounded-full bg-[#4B6B76] shrink-0 mt-1"
-                          aria-label="Unread"
-                        />
-                      )}
+                <div className={!group.read ? "bg-[var(--ov-03)]" : ""}>
+                  <div className="flex items-start gap-4 p-4 md:p-5 hover:bg-[var(--modal)] transition-colors">
+                    <div
+                      className={`w-10 h-10 rounded-lg bg-[var(--ov-0a)] flex items-center justify-center shrink-0 mt-0.5 ${color}`}
+                    >
+                      <Icon size={18} aria-hidden="true" />
                     </div>
-                    <p className="text-xs text-[var(--muted)] line-clamp-2 mb-2">
-                      {notification.description}
-                    </p>
-                    <p className="text-xs text-[var(--faint)]">
-                      <RelativeTime date={notification.timestamp} className="text-[var(--faint)]" />
-                    </p>
-                  </Link>
 
-                  <div className="flex items-center gap-1 shrink-0">
-                    {group.count > 1 && (
-                      <>
-                        <span
-                          aria-label={`${group.count} notifications`}
-                          className="rounded-full bg-[var(--ov-0a)] px-2 py-1 text-xs font-medium text-[var(--muted)]"
-                        >
-                          {group.count}
-                        </span>
+                    <Link
+                      href={notification.href}
+                      onClick={() => markGroupAsRead(memberIds)}
+                      className="flex-1 min-w-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76] rounded"
+                    >
+                      <div className="flex items-start justify-between gap-3 mb-1">
+                        <p className="text-sm font-semibold text-[var(--text)] group-hover:text-[#4B6B76] transition-colors">
+                          {notification.title}
+                        </p>
+                        {!group.read && (
+                          <span
+                            className="w-2.5 h-2.5 rounded-full bg-[#4B6B76] shrink-0 mt-1"
+                            aria-label="Unread"
+                          />
+                        )}
+                      </div>
+                      <p className="text-xs text-[var(--muted)] line-clamp-2 mb-2">
+                        {notification.description}
+                      </p>
+                      <p className="text-xs text-[var(--faint)]">
+                        <RelativeTime date={notification.timestamp} className="text-[var(--faint)]" />
+                      </p>
+                    </Link>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      {group.count > 1 && (
+                        <>
+                          <span
+                            aria-label={`${group.count} notifications`}
+                            className="rounded-full bg-[var(--ov-0a)] px-2 py-1 text-xs font-medium text-[var(--muted)]"
+                          >
+                            {group.count}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => toggleGroup(group.id)}
+                            aria-expanded={expanded}
+                            aria-label={`${expanded ? "Collapse" : "Expand"} ${group.count} notifications`}
+                            className="p-2 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--ov-0a)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76]"
+                          >
+                            {expanded ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+                          </button>
+                        </>
+                      )}
+                      {!group.read && (
                         <button
                           type="button"
-                          onClick={() => toggleGroup(group.id)}
-                          aria-expanded={expanded}
-                          aria-label={`${expanded ? "Collapse" : "Expand"} ${group.count} notifications`}
-                          className="p-2 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--ov-0a)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76]"
+                          onClick={() => markGroupAsReadWithUndo(group)}
+                          className="p-2 rounded-lg text-[var(--muted)] hover:text-[#4B6B76] hover:bg-[var(--ov-0a)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76]"
+                          aria-label={group.count === 1
+                            ? `Mark notification as read: ${notification.title}`
+                            : `Mark all ${group.count} notifications as read`}
                         >
-                          {expanded ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+                          <MailOpen size={16} aria-hidden="true" />
                         </button>
-                      </>
-                    )}
-                    <button
-                      onClick={() => deleteNotification(group)}
-                      className="p-2 rounded-lg text-[var(--muted)] hover:text-[#FF5B5B] hover:bg-[var(--ov-0a)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5B5B]"
-                      aria-label={group.count === 1
-                        ? `Delete notification: ${notification.title}`
-                        : `Delete all ${group.count} notifications`}
-                    >
-                      <Trash2 size={16} aria-hidden="true" />
-                    </button>
+                      )}
+                      {snoozed ? (
+                        <button
+                          type="button"
+                          onClick={() => handleRestore(memberIds)}
+                          className="p-2 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--ov-0a)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76]"
+                          aria-label={`Unsnooze notification: ${notification.title}`}
+                        >
+                          <AlarmClock size={16} aria-hidden="true" />
+                        </button>
+                      ) : (
+                        <select
+                          value=""
+                          onChange={(event) => handleSnooze(memberIds, event.target.value)}
+                          aria-label={`Snooze notification: ${notification.title}`}
+                          className="cursor-pointer rounded-lg border border-[var(--ov-14)] bg-transparent px-2.5 py-1.5 text-xs text-[var(--muted)] hover:bg-[var(--ov-0a)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76]"
+                        >
+                          <option value="" disabled>
+                            Snooze…
+                          </option>
+                          {NOTIFICATION_SNOOZE_OPTIONS.map((option) => (
+                            <option key={option.label} value={option.label}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => deleteNotification(group)}
+                        className="p-2 rounded-lg text-[var(--muted)] hover:text-[#FF5B5B] hover:bg-[var(--ov-0a)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5B5B]"
+                        aria-label={group.count === 1
+                          ? `Delete notification: ${notification.title}`
+                          : `Delete all ${group.count} notifications`}
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                  <p className="text-xs text-[var(--muted)] line-clamp-2 mb-2">
-                    {notification.description}
-                  </p>
-                  <p className="text-xs text-[var(--faint)]">
-                    <RelativeTime date={notification.timestamp} className="text-[var(--faint)]" />
-                  </p>
-                </Link>
-
-                <div className="flex shrink-0 items-center gap-1">
-                  {snoozedIds.has(notification.id) ? (
-                    <button
-                      onClick={() => handleRestore(notification.id)}
-                      className="p-2 rounded-lg text-[var(--muted)] hover:text-[var(--text)] hover:bg-[var(--ov-0a)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76]"
-                      aria-label={`Unsnooze notification: ${notification.title}`}
-                    >
-                      <AlarmClock size={16} aria-hidden="true" />
-                    </button>
-                  ) : (
-                    <select
-                      value=""
-                      onChange={(event) => handleSnooze(notification.id, event.target.value)}
-                      aria-label={`Snooze notification: ${notification.title}`}
-                      className="cursor-pointer rounded-lg border border-[var(--ov-14)] bg-transparent px-2.5 py-1.5 text-xs text-[var(--muted)] hover:bg-[var(--ov-0a)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76]"
-                    >
-                      <option value="" disabled>
-                        Snooze…
-                      </option>
-                      {NOTIFICATION_SNOOZE_OPTIONS.map((option) => (
-                        <option key={option.label} value={option.label}>
-                          {option.label}
-                        </option>
+                  {expanded && group.count > 1 && (
+                    <ul className="space-y-2 border-t border-[var(--ov-0f)] px-4 py-3 md:px-5">
+                      {group.notifications.map((member) => (
+                        <li key={member.id}>
+                          <Link
+                            href={member.href}
+                            onClick={() => markGroupAsRead(memberIds)}
+                            className="block rounded-lg px-3 py-2 hover:bg-[var(--modal)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76]"
+                          >
+                            <span className="block text-xs font-medium text-[var(--text)]">{member.title}</span>
+                            <span className="mt-1 block text-xs text-[var(--muted)]">{member.description}</span>
+                            <span className="mt-1 block text-xs text-[var(--faint)]">
+                              <RelativeTime date={member.timestamp} className="text-[var(--faint)]" />
+                            </span>
+                          </Link>
+                        </li>
                       ))}
-                    </select>
+                    </ul>
                   )}
-                  <button
-                    onClick={() => deleteNotification(notification.id)}
-                    className="p-2 rounded-lg text-[var(--muted)] hover:text-[#FF5B5B] hover:bg-[var(--ov-0a)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5B5B]"
-                    aria-label={`Delete notification: ${notification.title}`}
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
                 </div>
-              </div>
+              </SwipeableNotificationRow>
             );
           })
         )}

@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus, LayoutGrid, List, Search, Star } from "lucide-react";
 import SuggestedCirclesWidget from "@/components/circles/SuggestedCirclesWidget";
+import RecentlyViewedCircles from "@/components/circles/RecentlyViewedCircles";
 import CreateCircleModal, { type CreateCircleData } from "@/components/modals/CreateCircleModal";
 import JoinCircleModal, { type JoinCircleData } from "@/components/modals/JoinCircleModal";
 import CircleGridCard from "@/components/circles/CircleGridCard";
@@ -408,6 +409,11 @@ function duplicateCircle(circle: DiscoverCircle) {
               ? "No results"
               : `${displayCircles.length} result${displayCircles.length !== 1 ? "s" : ""} for "${query}"`}
           </p>
+        )}
+
+        {/* ---- Recently viewed circles (Discover tab only, #419) ---- */}
+        {isDiscover && !query && (
+          <RecentlyViewedCircles circles={circles} ready={!isLoading && !isError && fetchedCircles !== undefined} />
         )}
 
         {/* ---- Personalized picks (Discover tab only) ---- */}

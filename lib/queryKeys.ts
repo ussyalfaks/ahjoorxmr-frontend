@@ -22,4 +22,12 @@ export const queryKeys = {
   notifications: {
     all: () => ["notifications"] as const,
   },
+  messages: {
+    all: () => ["messages"] as const,
+    conversations: (viewer: string) => ["messages", "conversations", viewer.toLowerCase()] as const,
+    thread: (viewer: string, other: string) =>
+      ["messages", "thread", viewer.toLowerCase(), other.toLowerCase()] as const,
+    eligibility: (viewer: string, other: string) =>
+      ["messages", "eligibility", viewer.toLowerCase(), other.toLowerCase()] as const,
+  },
 };

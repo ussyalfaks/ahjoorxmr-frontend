@@ -15,11 +15,7 @@ import {
   type PayoutStatus,
 } from "@/data/payouts";
 import { useLoadMore } from "@/hooks/useLoadMore";
-import { useSortableTable, type SortAccessors } from "@/hooks/useSortableTable";
-import { useColumnVisibility, type TableColumn } from "@/hooks/useColumnVisibility";
-import SortableHeader from "@/components/ui/SortableHeader";
-import ColumnVisibilityMenu from "@/components/ui/ColumnVisibilityMenu";
-import { useTableDensity } from "@/app/providers";
+import { PayoutConfirmationCell } from "@/components/circles/PayoutReceiptConfirmation";
 
 // ---------------------------------------------------------------------------
 // Local formatting helpers (screen-only variants, keep in sync with data/payouts.ts)
@@ -348,39 +344,36 @@ export default function PayoutsPage() {
               <table className="min-w-full divide-y divide-[var(--ov-0f)]">
                 <thead className="bg-[var(--ov-05)] text-start text-xs uppercase tracking-[0.18em] text-[var(--muted)]">
                   <tr>
-                    {isVisible("circle") && (
-                      <SortableHeader columnKey="circle" label="Circle Name" direction={getSortDirection("circle")} onSort={requestSort} className={`${cellPadding} font-medium`} />
-                    )}
-                    {isVisible("amount") && (
-                      <SortableHeader columnKey="amount" label="Amount" direction={getSortDirection("amount")} onSort={requestSort} className={`${cellPadding} font-medium`} />
-                    )}
-                    {isVisible("date") && (
-                      <SortableHeader columnKey="date" label="Date" direction={getSortDirection("date")} onSort={requestSort} className={`${cellPadding} font-medium`} />
-                    )}
-                    {isVisible("round") && (
-                      <SortableHeader columnKey="round" label="Round #" direction={getSortDirection("round")} onSort={requestSort} className={`${cellPadding} font-medium`} />
-                    )}
-                    {isVisible("hash") && (
-                      <th scope="col" className={`${cellPadding} font-medium`}>
-                        <span className="inline-flex items-center gap-1">
-                          Transaction Hash
-                          <GlossaryTerm term="transaction-hash" iconOnly placement="bottom" />
-                        </span>
-                      </th>
-                    )}
-                    {isVisible("status") && (
-                      <SortableHeader columnKey="status" label="Status" direction={getSortDirection("status")} onSort={requestSort} className={`${cellPadding} font-medium`} />
-                    )}
-                    {isVisible("share") && (
-                      <th scope="col" className={`${cellPadding} font-medium`}>
-                        <span className="sr-only">Share</span>
-                      </th>
-                    )}
-                    {isVisible("receipt") && (
-                      <th scope="col" className={`${cellPadding} font-medium`}>
-                        <span className="sr-only">Receipt</span>
-                      </th>
-                    )}
+                    <th scope="col" className="px-6 py-4 font-medium">
+                      Circle Name
+                    </th>
+                    <th scope="col" className="px-6 py-4 font-medium">
+                      Amount
+                    </th>
+                    <th scope="col" className="px-6 py-4 font-medium">
+                      Date
+                    </th>
+                    <th scope="col" className="px-6 py-4 font-medium">
+                      Round #
+                    </th>
+                    <th scope="col" className="px-6 py-4 font-medium">
+                      <span className="inline-flex items-center gap-1">
+                        Transaction Hash
+                        <GlossaryTerm term="transaction-hash" iconOnly placement="bottom" />
+                      </span>
+                    </th>
+                    <th scope="col" className="px-6 py-4 font-medium">
+                      Status
+                    </th>
+                    <th scope="col" className="px-6 py-4 font-medium">
+                      Receipt confirmed
+                    </th>
+                    <th scope="col" className="px-6 py-4 font-medium">
+                      <span className="sr-only">Share</span>
+                    </th>
+                    <th scope="col" className="px-6 py-4 font-medium">
+                      <span className="sr-only">Receipt</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--ov-0f)] bg-[var(--modal)]">
@@ -436,32 +429,55 @@ export default function PayoutsPage() {
                             )}
                             {payout.status}
                           </span>
-                        </td>
-                      )}
-                      {isVisible("share") && (
-                        <td className={`${cellPadding} text-sm`}>
-                          <ShareMilestoneButton
-                            milestone={{
-                              type: "payout_received",
-                              circleName: payout.circle_name,
-                              amount: formatAmount(payout.amount, payout.token_symbol),
-                              subtitle: `Round ${payout.round_number}`,
-                              date: formatDate(payout.payout_date),
-                            } satisfies MilestoneData}
+                          <ArrowUpRight size={14} aria-hidden="true" />
+                        </Link>
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.16em] ${statusStyles(
+                            payout.status
+                          )}`}
+                        >
+                          {payout.status === "completed" ? (
+                            <CheckCircle2 size={12} aria-hidden="true" />
+                          ) : (
+                            <Clock3 size={12} aria-hidden="true" />
+                          )}
+                          {payout.status}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        {payout.status === "completed" && (payout.circleId ?? payout.circle_id) ? (
+                          <PayoutConfirmationCell
+                            circleId={(payout.circleId ?? payout.circle_id) as string}
+                            round={payout.round_number}
+                            paidAt={payout.payout_date}
+                            recipient={payout.recipient}
                           />
-                        </td>
-                      )}
-                      {isVisible("receipt") && (
-                        <td className={`${cellPadding} text-sm`}>
-                          <Link
-                            href={`/dashboard/payouts/${payout.transaction_hash}`}
-                            className="inline-flex items-center gap-1 text-[var(--info)] transition-colors hover:text-[var(--text)]"
-                          >
-                            <FileText size={14} aria-hidden="true" />
-                            Receipt
-                          </Link>
-                        </td>
-                      )}
+                        ) : (
+                          <span className="text-xs text-[var(--muted)]">—</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        <ShareMilestoneButton
+                          milestone={{
+                            type: "payout_received",
+                            circleName: payout.circle_name,
+                            amount: formatAmount(payout.amount, payout.token_symbol),
+                            subtitle: `Round ${payout.round_number}`,
+                            date: formatDate(payout.payout_date),
+                          } satisfies MilestoneData}
+                        />
+                      </td>
+                      <td className="px-6 py-4 text-sm">
+                        <Link
+                          href={`/dashboard/payouts/${payout.transaction_hash}`}
+                          className="inline-flex items-center gap-1 text-[var(--info)] transition-colors hover:text-[var(--text)]"
+                        >
+                          <FileText size={14} aria-hidden="true" />
+                          Receipt
+                        </Link>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

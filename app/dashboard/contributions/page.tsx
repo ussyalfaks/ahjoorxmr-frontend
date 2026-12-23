@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, CalendarDays, CheckCircle2, ChevronDown, Clock3, Download, Filter, Receipt, X, XCircle } from "lucide-react";
 import ExportButton from "@/components/ui/ExportButton";
+import CatchUpPlansSection from "@/components/contributions/CatchUpPlansSection";
+import { CURRENT_WALLET } from "@/data/circles";
 import { CONTRIBUTION_CIRCLE_OPTIONS, MOCK_CONTRIBUTIONS } from "@/data/contributions";
 import type { ContributionRecord, ContributionStatus } from "@/types/contribution";
 import type { ExportRow } from "@/lib/export";
@@ -113,6 +115,8 @@ export default function ContributionsPage() {
                 </div>
                 <ExportButton getRows={getExportRows} scope="contribution-history" prefix="contributions" title="Contribution history" disabled={filteredRecords.length === 0} />
             </div>
+
+            <CatchUpPlansSection records={MOCK_CONTRIBUTIONS} memberAddress={CURRENT_WALLET} />
 
             <section className="rounded-2xl border border-[var(--ov-12)] bg-[var(--modal)] p-4 sm:p-5" aria-labelledby="history-filters-heading">
                 <div className="mb-4 flex items-center justify-between gap-3">

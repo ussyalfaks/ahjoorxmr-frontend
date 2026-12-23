@@ -2,6 +2,10 @@ import Link from "next/link";
 import { ArrowLeft, CheckCircle2, CircleCheck, Flame, ShieldCheck, TriangleAlert } from "lucide-react";
 import { getParticipantProfile, getTrustScore } from "@/lib/participantProfile";
 import ProfileBioAndLinks from "@/components/profile/ProfileBioAndLinks";
+import ContributionHeatmap from "@/components/profile/ContributionHeatmap";
+import { getParticipantContributionsByDate } from "@/lib/contributionHeatmap";
+import Identicon from "@/components/ui/Identicon";
+import MessageMemberButton from "@/components/messages/MessageMemberButton";
 
 function formatAddress(address: string) {
   return `${address.slice(0, 10)}...${address.slice(-8)}`;
@@ -33,9 +37,13 @@ export default async function ParticipantProfilePage({
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.2em] text-[var(--muted)]">Public reliability profile</p>
-            <h1 className="mt-3 text-3xl font-bold font-sora text-[var(--text)]">{profile.displayName}</h1>
+            <div className="mt-3 flex items-center gap-3">
+              <Identicon address={profile.address} size={48} />
+              <h1 className="text-3xl font-bold font-sora text-[var(--text)]">{profile.displayName}</h1>
+            </div>
             <p className="mt-2 break-all font-mono text-sm text-[var(--muted)]">{formatAddress(profile.address)}</p>
             <p className="mt-4 text-sm text-[var(--muted)]">Member since {profile.memberSince}</p>
+            <MessageMemberButton address={profile.address} />
             <ProfileBioAndLinks
               address={profile.address}
               initialBio={profile.bio}

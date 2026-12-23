@@ -6,6 +6,7 @@ import { ArrowUpRight, Users, CheckCircle2, DollarSign, GripHorizontal, EyeOff, 
 import SavingsCard from "@/components/cards/SavingsCard";
 import SavingsGrowthChart from "@/components/charts/SavingsGrowthChart";
 import UpcomingPayoutsCalendar from "@/components/dashboard/UpcomingPayoutsCalendar";
+import UpcomingCommitmentsSummary from "@/components/dashboard/UpcomingCommitmentsSummary";
 import RecentAchievementCard from "@/components/dashboard/RecentAchievementCard";
 import TxConfirmModal, { TxType, type TxAttempt, type TxFailure } from "@/components/modals/TxConfirmModal";
 import FeatureSpotlight from "@/components/ui/FeatureSpotlight";
@@ -17,6 +18,9 @@ import SavingsGoalsWidget from "@/components/dashboard/SavingsGoalsWidget";
 import CircleHealthAlertsPanel from "@/components/dashboard/CircleHealthAlertsPanel";
 import TrustlineBanner from "@/components/wallet/TrustlineBanner";
 import SensitiveValue from "@/components/ui/SensitiveValue";
+import MobileQuickActions from "@/components/layout/MobileQuickActions";
+import PullToRefresh from "@/components/ui/PullToRefresh";
+import { queryKeys } from "@/lib/queryKeys";
 import { useNetworkGuard } from "@/hooks/useNetworkGuard";
 import { useToast } from "@/components/ui/Toast";
 
@@ -33,7 +37,7 @@ interface FailedDashboardTx extends TxFailure {
   amount: number;
 }
 
-type WidgetId = 'health-alerts' | 'stats' | 'balance-breakdown' | 'recent-achievement' | 'chart' | 'active-savings' | 'payouts-calendar';
+type WidgetId = 'health-alerts' | 'stats' | 'balance-breakdown' | 'recent-achievement' | 'chart' | 'active-savings' | 'payouts-calendar' | 'upcoming-commitments';
 
 interface WidgetLayout {
   id: WidgetId;
@@ -48,6 +52,7 @@ const DEFAULT_LAYOUT: WidgetLayout[] = [
   { id: 'chart', visible: true },
   { id: 'active-savings', visible: true },
   { id: 'payouts-calendar', visible: true },
+  { id: 'upcoming-commitments', visible: true },
 ];
 
 const WIDGET_TITLES: Record<WidgetId, string> = {
@@ -57,7 +62,8 @@ const WIDGET_TITLES: Record<WidgetId, string> = {
   'recent-achievement': 'Recent Achievement',
   'chart': 'Savings Growth',
   'active-savings': 'Active Savings',
-  'payouts-calendar': 'Upcoming Payouts'
+  'payouts-calendar': 'Upcoming Payouts',
+  'upcoming-commitments': 'Upcoming Commitments',
 };
 
 /**
@@ -82,6 +88,8 @@ export default function DashboardOverviewPage() {
   const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
   // Bumps whenever the live connection is restored so dashboard data is re-derived.
   const refreshToken = useReconnectRefresh();
+  // Bumps on pull-to-refresh so widgets re-mount and re-read their data.
+  const [pullRefreshCount, setPullRefreshCount] = useState(0);
 
   useEffect(() => {
     setIsClient(true);
@@ -382,6 +390,8 @@ export default function DashboardOverviewPage() {
         );
       case 'payouts-calendar':
         return <UpcomingPayoutsCalendar circles={circles} />;
+      case 'upcoming-commitments':
+        return <UpcomingCommitmentsSummary circles={circles} />;
       default:
         return null;
     }
@@ -391,6 +401,10 @@ export default function DashboardOverviewPage() {
 
   return (
     <div className="pb-20 md:pb-0 relative min-h-screen">
+      <PullToRefresh
+        queries={[queryKeys.circles.all(), queryKeys.contributions.all(), queryKeys.payouts.all()]}
+        onRefresh={() => setPullRefreshCount((count) => count + 1)}
+      />
       {/* #217: dismisses itself (returns null) once the active wallet has
           a trustline — no separate dismiss button/state needed. */}
       <div className="mb-6">
@@ -448,7 +462,7 @@ export default function DashboardOverviewPage() {
       )}
 
       {/* Widgets Flow — re-keyed on reconnect so widgets re-read fresh data */}
-      <div key={refreshToken} className="space-y-6">
+      <div key={`${refreshToken}-${pullRefreshCount}`} className="space-y-6">
         <AnnualSavingsSummary />
         <NetPositionWidget />
         <SavingsGoalsWidget />
@@ -574,6 +588,8 @@ export default function DashboardOverviewPage() {
           }
         />
       )}
+
+      <MobileQuickActions />
     </div>
   );
 }
