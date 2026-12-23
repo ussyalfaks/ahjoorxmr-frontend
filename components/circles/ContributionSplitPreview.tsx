@@ -22,6 +22,8 @@ interface ContributionSplitPreviewProps {
   onConfirm?: () => void;
   onCancel?: () => void;
   showActions?: boolean;
+  /** Blocks "Confirm & Join", e.g. until an affordability warning is acknowledged. */
+  confirmDisabled?: boolean;
 }
 
 
@@ -31,6 +33,7 @@ export default function ContributionSplitPreview({
   onConfirm,
   onCancel,
   showActions = true,
+  confirmDisabled = false,
 }: ContributionSplitPreviewProps) {
   const [showDetails, setShowDetails] = useState(false);
 
@@ -205,7 +208,8 @@ export default function ContributionSplitPreview({
         <div className="flex flex-col sm:flex-row gap-3 pt-2">
           <button
             onClick={onConfirm}
-            className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-[#4B6B76] hover:bg-[#3d5660] text-white font-semibold rounded-xl transition-colors group"
+            disabled={confirmDisabled}
+            className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-[#4B6B76] hover:bg-[#3d5660] text-white font-semibold rounded-xl transition-colors group disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#4B6B76]"
           >
             Confirm & Join
             <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />

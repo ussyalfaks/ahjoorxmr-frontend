@@ -165,7 +165,7 @@ export interface SendInvitesResult {
 export async function sendCircleInvites(
   circleId: string,
   circleName: string,
-  recipients: { value: string; channel: InviteChannel; federationAddress?: string }[],
+  recipients: { value: string; channel: InviteChannel; federationAddress?: string; name?: string }[],
   origin: string
 ): Promise<SendInvitesResult> {
   const now = Date.now();
@@ -176,7 +176,7 @@ export async function sendCircleInvites(
     throw new Error(`You can invite up to ${MAX_RECIPIENTS_PER_SEND} people at a time.`);
   }
 
-  for (const { value, channel, federationAddress } of recipients) {
+  for (const { value, channel, federationAddress, name } of recipients) {
     if (quota <= 0) {
       result.skipped.push({ recipient: value, reason: "Hourly invite limit reached" });
       continue;
@@ -194,6 +194,7 @@ export async function sendCircleInvites(
       circleName,
       recipient: value,
       ...(federationAddress ? { federationAddress } : {}),
+      ...(name ? { name } : {}),
       channel,
       status: "sent",
       link: buildInviteLink(circleId, id, origin),

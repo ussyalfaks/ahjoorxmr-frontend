@@ -308,6 +308,7 @@ export default function CircleInvitePanel({ circleId, circleName }: CircleInvite
                     <Icon size={16} className="shrink-0 text-[var(--muted)]" aria-label={INVITE_CHANNEL_LABELS[invite.channel]} />
                     <div className="min-w-0">
                       <p className="truncate text-sm text-[var(--text)]" title={invite.recipient}>
+                        {invite.name ? `${invite.name} · ` : ""}
                         {invite.federationAddress ?? invite.recipient}
                       </p>
                       {invite.federationAddress && (

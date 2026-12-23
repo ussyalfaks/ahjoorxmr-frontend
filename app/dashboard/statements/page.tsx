@@ -4,9 +4,33 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Download, FileText, Printer } from "lucide-react";
 import { buildFilename, exportCsv, exportPdf } from "@/lib/export";
-import { buildMonthlyStatement, getActiveMonths, statementToExportRows } from "@/lib/statements";
+import { buildMonthlyStatement, getActiveMonths, statementToExportRows, type StatementLine } from "@/lib/statements";
+import { useSortableTable, type SortAccessors } from "@/hooks/useSortableTable";
+import { useColumnVisibility, type TableColumn } from "@/hooks/useColumnVisibility";
+import SortableHeader from "@/components/ui/SortableHeader";
+import ColumnVisibilityMenu from "@/components/ui/ColumnVisibilityMenu";
+import { useTableDensity } from "@/app/providers";
 
 const money = (n: number) => `$${n.toFixed(2)}`;
+
+type StatementSortKey = "date" | "type" | "round" | "amount";
+type StatementColumnKey = StatementSortKey | "transaction";
+
+const STATEMENT_SORT_ACCESSORS: SortAccessors<StatementLine, StatementSortKey> = {
+  date: (line) => line.date,
+  type: (line) => line.type,
+  round: (line) => line.round,
+  // Signed, matching how the amount is displayed (+ contributions, − payouts/penalties).
+  amount: (line) => (line.type === "Contribution" ? line.amount : -line.amount),
+};
+
+const STATEMENT_COLUMNS: TableColumn<StatementColumnKey>[] = [
+  { key: "date", label: "Date" },
+  { key: "type", label: "Type" },
+  { key: "round", label: "Round" },
+  { key: "amount", label: "Amount" },
+  { key: "transaction", label: "Transaction" },
+];
 
 function monthLabel(month: string) {
   const [y, m] = month.split("-").map(Number);
@@ -18,6 +42,27 @@ export default function StatementsPage() {
   const [month, setMonth] = useState(activeMonths[0] ?? new Date().toISOString().slice(0, 7));
   const statement = useMemo(() => buildMonthlyStatement(month), [month]);
   const title = `Account statement — ${monthLabel(month)}`;
+  const { sortedRows: sortedLines, requestSort, getSortDirection } = useSortableTable(
+    statement.lines,
+    STATEMENT_SORT_ACCESSORS
+  );
+  // One sort applies to every circle's table; group order is kept as-is.
+  const sortedGroups = useMemo(
+    () =>
+      statement.groups.map((group) => ({
+        circleName: group.circleName,
+        lines: sortedLines.filter(
+          (line) => line.circleName.toLowerCase() === group.circleName.toLowerCase()
+        ),
+      })),
+    [sortedLines, statement.groups]
+  );
+  const { isVisible, canToggle, toggleColumn, resetColumns, hiddenCount } = useColumnVisibility(
+    "statements",
+    STATEMENT_COLUMNS
+  );
+  const { density } = useTableDensity();
+  const cellY = density === "compact" ? "py-1" : "py-2";
 
   function downloadPdf() {
     exportPdf(
@@ -52,6 +97,14 @@ export default function StatementsPage() {
               className="bg-[var(--content)] text-[var(--text)] rounded-lg px-3 py-2"
             />
           </label>
+          <ColumnVisibilityMenu
+            columns={STATEMENT_COLUMNS}
+            isVisible={isVisible}
+            canToggle={canToggle}
+            onToggle={toggleColumn}
+            onReset={resetColumns}
+            hiddenCount={hiddenCount}
+          />
           <button onClick={() => window.print()} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[var(--ov-0a)] hover:bg-[var(--ov-14)] text-sm text-[var(--text)]">
             <Printer size={14} aria-hidden="true" /> Print
           </button>
@@ -94,39 +147,51 @@ export default function StatementsPage() {
           </p>
         </div>
       ) : (
-        statement.groups.map((g) => (
+        sortedGroups.map((g) => (
           <section key={g.circleName} className="rounded-xl bg-[var(--content)] p-5 print:border print:border-gray-300 break-inside-avoid">
             <h2 className="font-semibold font-sora text-[var(--text)] print:text-black mb-3">{g.circleName}</h2>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs uppercase text-[var(--muted)]">
-                    <th className="py-2 pr-3">Date</th>
-                    <th className="py-2 pr-3">Type</th>
-                    <th className="py-2 pr-3">Round</th>
-                    <th className="py-2 pr-3 text-right">Amount</th>
-                    <th className="py-2">Transaction</th>
+                    {isVisible("date") && (
+                      <SortableHeader columnKey="date" label="Date" direction={getSortDirection("date")} onSort={requestSort} className={`${cellY} pr-3`} />
+                    )}
+                    {isVisible("type") && (
+                      <SortableHeader columnKey="type" label="Type" direction={getSortDirection("type")} onSort={requestSort} className={`${cellY} pr-3`} />
+                    )}
+                    {isVisible("round") && (
+                      <SortableHeader columnKey="round" label="Round" direction={getSortDirection("round")} onSort={requestSort} className={`${cellY} pr-3`} />
+                    )}
+                    {isVisible("amount") && (
+                      <SortableHeader columnKey="amount" label="Amount" direction={getSortDirection("amount")} onSort={requestSort} alignEnd className={`${cellY} pr-3 text-right`} />
+                    )}
+                    {isVisible("transaction") && <th scope="col" className={cellY}>Transaction</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {g.lines.map((l) => (
                     <tr key={l.id} className="border-t border-[var(--ov-0f)] text-[var(--text)] print:text-black">
-                      <td className="py-2 pr-3">{l.date}</td>
-                      <td className="py-2 pr-3">{l.type}</td>
-                      <td className="py-2 pr-3">#{l.round}</td>
-                      <td className={`py-2 pr-3 text-right ${l.type === "Contribution" ? "" : "text-red-500"}`}>
-                        {l.type === "Contribution" ? "+" : "−"}
-                        {money(l.amount)}
-                      </td>
-                      <td className="py-2 font-mono text-xs">
-                        {l.transactionHash && l.href ? (
-                          <Link href={l.href} className="text-[#4B6B76] hover:underline">
-                            {l.transactionHash.slice(0, 10)}…
-                          </Link>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
+                      {isVisible("date") && <td className={`${cellY} pr-3`}>{l.date}</td>}
+                      {isVisible("type") && <td className={`${cellY} pr-3`}>{l.type}</td>}
+                      {isVisible("round") && <td className={`${cellY} pr-3`}>#{l.round}</td>}
+                      {isVisible("amount") && (
+                        <td className={`${cellY} pr-3 text-right ${l.type === "Contribution" ? "" : "text-red-500"}`}>
+                          {l.type === "Contribution" ? "+" : "−"}
+                          {money(l.amount)}
+                        </td>
+                      )}
+                      {isVisible("transaction") && (
+                        <td className={`${cellY} font-mono text-xs`}>
+                          {l.transactionHash && l.href ? (
+                            <Link href={l.href} className="text-[#4B6B76] hover:underline">
+                              {l.transactionHash.slice(0, 10)}…
+                            </Link>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

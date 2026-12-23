@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import ContributionSplitPreview, { type ContributionBreakdown } from "@/components/circles/ContributionSplitPreview";
 import CircleImage from "@/components/circles/CircleImage";
+import AffordabilityCheck from "@/components/circles/AffordabilityCheck";
 import { useToast } from "@/components/ui/Toast";
 
 // Mock circle data - replace with actual API call
@@ -81,6 +82,8 @@ export default function JoinPreviewPage({ params }: { params: Promise<{ id: stri
   const router = useRouter();
   const { showToast } = useToast();
   const [isJoining, setIsJoining] = useState(false);
+  const [hasAffordabilityWarnings, setHasAffordabilityWarnings] = useState(false);
+  const [acknowledgedRisks, setAcknowledgedRisks] = useState(false);
 
   if (!circle) {
     return (
@@ -95,7 +98,10 @@ export default function JoinPreviewPage({ params }: { params: Promise<{ id: stri
 
   const breakdown = calculateBreakdown(circle.contribution, circle.totalSlots, circle.organizerFeePercentage);
 
+  const joinBlocked = hasAffordabilityWarnings && !acknowledgedRisks;
+
   const handleJoin = async () => {
+    if (joinBlocked) return;
     setIsJoining(true);
     
     // Simulate API call
@@ -165,6 +171,18 @@ export default function JoinPreviewPage({ params }: { params: Promise<{ id: stri
         </div>
       </div>
 
+      {/* Affordability Check */}
+      <AffordabilityCheck
+        circleId={circle.id}
+        circleName={circle.name}
+        contribution={breakdown.contributionAmount}
+        currency={breakdown.currency}
+        duration={circle.duration}
+        acknowledged={acknowledgedRisks}
+        onAcknowledgedChange={setAcknowledgedRisks}
+        onWarningsChange={setHasAffordabilityWarnings}
+      />
+
       {/* Contribution Breakdown */}
       <ContributionSplitPreview
         breakdown={breakdown}
@@ -172,6 +190,7 @@ export default function JoinPreviewPage({ params }: { params: Promise<{ id: stri
         onConfirm={handleJoin}
         onCancel={handleCancel}
         showActions={true}
+        confirmDisabled={joinBlocked}
       />
 
       {/* Additional Info */}

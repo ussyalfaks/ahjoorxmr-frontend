@@ -19,6 +19,7 @@ import { getCircleRules, saveCircleRules } from "@/lib/circleRules";
 import CircleImageUploader from "@/components/circles/CircleImageUploader";
 import { JOIN_REQUESTS_UPDATED_EVENT } from "@/lib/joinRequests";
 import CircleInvitePanel from "@/components/circles/CircleInvitePanel";
+import MemberInviteCsvImport from "@/components/circles/MemberInviteCsvImport";
 import {
   getCircleFaq,
   addFaqItem,
@@ -637,6 +638,8 @@ export default function CircleSettingsPage({
       />
 
       <CircleInvitePanel circleId={circle.id} circleName={circle.name} />
+
+      <MemberInviteCsvImport circleId={circle.id} circleName={circle.name} />
 
       <section className="bg-[var(--content)] p-6 rounded-2xl space-y-4">
         <div>

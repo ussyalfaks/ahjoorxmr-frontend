@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CheckCircle2, Clock3, ChevronDown, FileText, X, AlertTriangle, Send } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Clock3, ChevronDown, FileText, X, AlertTriangle, Send, Printer } from "lucide-react";
 import ExportButton from "@/components/ui/ExportButton";
 import ShareMilestoneButton from "@/components/ui/ShareMilestoneButton";
 import GlossaryTerm from "@/components/ui/GlossaryTerm";
@@ -44,6 +44,31 @@ function statusStyles(status: PayoutStatus) {
 }
 
 // ---------------------------------------------------------------------------
+// Table configuration
+// ---------------------------------------------------------------------------
+type PayoutSortKey = "circle" | "amount" | "date" | "round" | "status";
+type PayoutColumnKey = PayoutSortKey | "hash" | "share" | "receipt";
+
+const PAYOUT_SORT_ACCESSORS: SortAccessors<PayoutRecord, PayoutSortKey> = {
+  circle: (payout) => payout.circle_name,
+  amount: (payout) => payout.amount,
+  date: (payout) => new Date(payout.payout_date),
+  round: (payout) => payout.round_number,
+  status: (payout) => payout.status,
+};
+
+const PAYOUT_COLUMNS: TableColumn<PayoutColumnKey>[] = [
+  { key: "circle", label: "Circle Name" },
+  { key: "amount", label: "Amount" },
+  { key: "date", label: "Date" },
+  { key: "round", label: "Round #" },
+  { key: "hash", label: "Transaction Hash" },
+  { key: "status", label: "Status" },
+  { key: "share", label: "Share" },
+  { key: "receipt", label: "Receipt" },
+];
+
+// ---------------------------------------------------------------------------
 // Round close checklist data (organizer pre-payout confirmation)
 // ---------------------------------------------------------------------------
 interface ChecklistMember {
@@ -80,11 +105,21 @@ const MOCK_ROUND_CLOSE_CHECKLIST: RoundCloseChecklist = {
 export default function PayoutsPage() {
   const [checklistOpen, setChecklistOpen] = useState(false);
   const [reminderSent, setReminderSent] = useState(false);
+  const { sortedRows: sortedPayouts, requestSort, getSortDirection } = useSortableTable(
+    MOCK_PAYOUT_HISTORY,
+    PAYOUT_SORT_ACCESSORS
+  );
+  const { isVisible, canToggle, toggleColumn, resetColumns, hiddenCount } = useColumnVisibility(
+    "payouts",
+    PAYOUT_COLUMNS
+  );
+  const { density } = useTableDensity();
+  const cellPadding = density === "compact" ? "px-4 py-2" : "px-6 py-4";
   const { visibleCount, hasMore, loadMore, sentinelRef, announcement } = useLoadMore(
     MOCK_PAYOUT_HISTORY.length,
     "dashboard:payouts"
   );
-  const visiblePayouts = MOCK_PAYOUT_HISTORY.slice(0, visibleCount);
+  const visiblePayouts = sortedPayouts.slice(0, visibleCount);
 
   const checklist = MOCK_ROUND_CLOSE_CHECKLIST;
   const unpaidMembers = useMemo(
@@ -140,6 +175,14 @@ export default function PayoutsPage() {
         </div>
 
         <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center print:hidden">
+          <ColumnVisibilityMenu
+            columns={PAYOUT_COLUMNS}
+            isVisible={isVisible}
+            canToggle={canToggle}
+            onToggle={toggleColumn}
+            onReset={resetColumns}
+            hiddenCount={hiddenCount}
+          />
           <button
             type="button"
             onClick={() => window.print()}
@@ -336,28 +379,55 @@ export default function PayoutsPage() {
                 <tbody className="divide-y divide-[var(--ov-0f)] bg-[var(--modal)]">
                   {visiblePayouts.map((payout) => (
                     <tr key={payout.transaction_hash} className="transition-colors hover:bg-[var(--ov-06)]">
-                      <td className="px-6 py-4 text-sm font-medium text-[var(--text)]">
-                        {payout.circle_name}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-[var(--text)]">
-                        {formatAmount(payout.amount, payout.token_symbol)}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-[var(--muted2)]">
-                        {formatDate(payout.payout_date)}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-[var(--muted2)]">
-                        {payout.round_number}
-                      </td>
-                      <td className="px-6 py-4 text-sm">
-                        <Link
-                          href={`https://starkscan.co/tx/${payout.transaction_hash}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[var(--info)] transition-colors hover:text-[var(--text)]"
-                          aria-label={`Open transaction ${payout.transaction_hash} in a new tab`}
-                        >
-                          <span className="font-mono">
-                            {truncateHash(payout.transaction_hash)}
+                      {isVisible("circle") && (
+                        <td className={`${cellPadding} text-sm font-medium text-[var(--text)]`}>
+                          {payout.circle_name}
+                        </td>
+                      )}
+                      {isVisible("amount") && (
+                        <td className={`${cellPadding} text-sm text-[var(--text)]`}>
+                          {formatAmount(payout.amount, payout.token_symbol)}
+                        </td>
+                      )}
+                      {isVisible("date") && (
+                        <td className={`${cellPadding} text-sm text-[var(--muted2)]`}>
+                          {formatDate(payout.payout_date)}
+                        </td>
+                      )}
+                      {isVisible("round") && (
+                        <td className={`${cellPadding} text-sm text-[var(--muted2)]`}>
+                          {payout.round_number}
+                        </td>
+                      )}
+                      {isVisible("hash") && (
+                        <td className={`${cellPadding} text-sm`}>
+                          <Link
+                            href={`https://starkscan.co/tx/${payout.transaction_hash}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[var(--info)] transition-colors hover:text-[var(--text)]"
+                            aria-label={`Open transaction ${payout.transaction_hash} in a new tab`}
+                          >
+                            <span className="font-mono">
+                              {truncateHash(payout.transaction_hash)}
+                            </span>
+                            <ArrowUpRight size={14} aria-hidden="true" />
+                          </Link>
+                        </td>
+                      )}
+                      {isVisible("status") && (
+                        <td className={`${cellPadding} text-sm`}>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.16em] ${statusStyles(
+                              payout.status
+                            )}`}
+                          >
+                            {payout.status === "completed" ? (
+                              <CheckCircle2 size={12} aria-hidden="true" />
+                            ) : (
+                              <Clock3 size={12} aria-hidden="true" />
+                            )}
+                            {payout.status}
                           </span>
                           <ArrowUpRight size={14} aria-hidden="true" />
                         </Link>
