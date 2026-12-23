@@ -20,6 +20,7 @@ import CopyButton from "@/components/ui/CopyButton";
 import GlossaryTerm from "@/components/ui/GlossaryTerm";
 import { useWallet, truncateAddress, AVAILABLE_WALLETS } from "@/contexts/WalletContext";
 import AddressBookSection from "@/components/wallet/AddressBookSection";
+import WithdrawalCooldownSection from "@/components/wallet/WithdrawalCooldownSection";
 import SendTransferModal from "@/components/wallet/SendTransferModal";
 import TwoFactorChallengeModal from "@/components/settings/TwoFactorChallengeModal";
 import { LowBalanceAlertBanner, LowBalanceAlertSettings } from "@/components/wallet/LowBalanceAlert";
@@ -373,6 +374,7 @@ export default function WalletPage() {
 
       {/* Saved Contacts / Address Book */}
       <AddressBookSection />
+      <WithdrawalCooldownSection />
 
       {/* Transactions Section */}
       <div>
