@@ -30,6 +30,7 @@ import {
 import { getParticipantProfile, getTrustScore } from "@/lib/participantProfile";
 import CircleAutoRenewCard from "@/components/circles/CircleAutoRenewCard";
 import { getStoredCircle } from "@/lib/circleRenewal";
+import ProposalsSection from "@/components/proposals/ProposalsSection";
 
 const REQUESTS_KEY = "ahjoorxmr:circle-join-requests";
 const NOTIFICATIONS_KEY = "ahjoorxmr:notifications";
