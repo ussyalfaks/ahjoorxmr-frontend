@@ -585,6 +585,8 @@ function SettingsContent() {
             </div>
           </section>
 
+          <BlockedUsersSection />
+
           <AccountDataExport />
 
           <button

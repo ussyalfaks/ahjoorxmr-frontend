@@ -68,9 +68,48 @@ export const COMMENT_MAX_LENGTH = 500;
 
 /** Maximum number of pinned messages allowed per circle. */
 export const MAX_PINNED_COMMENTS = 3;
+export type ReportReasonCategory =
+  | "harassment"
+  | "spam"
+  | "impersonation"
+  | "disruptive"
+  | "other";
+
+export const REPORT_REASON_LABELS: Record<ReportReasonCategory, string> = {
+  harassment: "Harassment or abuse",
+  spam: "Spam or scam",
+  impersonation: "Impersonation",
+  disruptive: "Off-topic or disruptive",
+  other: "Other",
+};
+
+export interface BlockedUser {
+  address: string;
+  alias?: string;
+  blockedAt: string;
+}
+
+export interface UserReport {
+  id: string;
+  circleId: string;
+  reportedAddress: string;
+  reportedAlias?: string;
+  reporterAddress: string;
+  reason: ReportReasonCategory;
+  details?: string;
+  messageId?: string;
+  createdAt: string;
+  status: "open" | "resolved";
+}
+
 /** Event emitted when a moderation action occurs */
 export interface ModerationEvent {
-  type: "message_removed" | "participant_muted";
+  type:
+    | "message_removed"
+    | "participant_muted"
+    | "user_blocked"
+    | "user_unblocked"
+    | "user_reported";
   targetAddress: string;
   targetMessageId?: string;
   actorAddress: string;

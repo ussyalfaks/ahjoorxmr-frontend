@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  Ban,
   ChevronDown,
   ChevronUp,
   CornerDownRight,
+  Flag,
   MessageSquare,
   Pencil,
   Pin,
@@ -208,6 +210,8 @@ interface CommentRowProps {
   isMuted: boolean;
   onRemoveMessage: (id: string, author: string, reason?: string) => void;
   onMuteParticipant: (address: string, reason?: string) => void;
+  onBlockUser?: (address: string, alias?: string) => void;
+  onReportUser?: (comment: Comment) => void;
 }
 
 function CommentRow({
@@ -227,6 +231,8 @@ function CommentRow({
   isMuted,
   onRemoveMessage,
   onMuteParticipant,
+  onBlockUser,
+  onReportUser,
 }: CommentRowProps) {
   const own = comment.author.toLowerCase() === currentAddress.toLowerCase();
   const label = comment.displayName ?? truncateAddress(comment.author);
@@ -297,6 +303,24 @@ function CommentRow({
           )}
           {own && onDelete && !comment.isDeleted && (
             <button type="button" onClick={() => onDelete(comment.id)} className="ml-auto inline-flex items-center gap-1 font-medium hover:text-[#FF5B5B]"><Trash2 size={12} />Delete</button>
+          )}
+          {!own && onReportUser && (
+            <button
+              type="button"
+              onClick={() => onReportUser(comment)}
+              className="inline-flex items-center gap-1 font-medium hover:text-amber-500"
+            >
+              <Flag size={12} aria-hidden="true" />Report
+            </button>
+          )}
+          {!own && onBlockUser && (
+            <button
+              type="button"
+              onClick={() => onBlockUser(comment.author, comment.displayName)}
+              className="inline-flex items-center gap-1 font-medium hover:text-[#FF5B5B]"
+            >
+              <Ban size={12} aria-hidden="true" />Block
+            </button>
           )}
           {isOrganizer && !own && (
             <ModerationMenu
@@ -405,7 +429,7 @@ export default function DiscussionThread({
     roots.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     replies.forEach((list) => list.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()));
     return { roots, replies, pinned: pinned.slice(0, MAX_PINNED_COMMENTS) };
-  }, [comments, debouncedSearch]);
+  }, [comments, debouncedSearch, moderation]);
 
   function toggle(threadId: string) {
     setCollapsed((current) => {
@@ -418,6 +442,14 @@ export default function DiscussionThread({
   return (
     <div className="space-y-6" aria-label="Discussion thread">
       <SearchInput value={search} onChange={setSearch} placeholder="Search discussion..." />
+      {reportSubmitted && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-500"
+        >
+          Report submitted to the circle organizer.
+        </div>
+      )}
       <PinnedMessages comments={pinned} canPin={canPin} onUnpin={onUnpin} />
       {roots.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--ov-1a)] bg-[var(--ov-05)] px-6 py-12 text-center">
