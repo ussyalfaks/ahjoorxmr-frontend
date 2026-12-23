@@ -2,6 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import RelativeTime from "@/components/ui/RelativeTime";
+import {
+  clearOrganizerNote,
+  getOrganizerNotes,
+  saveOrganizerNote,
+  type OrganizerNote,
+} from "@/lib/organizerNotes";
 
 export interface Participant {
   address: string;
@@ -21,6 +28,8 @@ interface ParticipantListProps {
   isOrganizer?: boolean;
   /** Called when the organizer starts the circle early. */
   onStartCircle?: () => void;
+  /** Circle id used to scope private organizer notes. */
+  circleId?: string;
 }
 
 type SortKey = "address" | "status";
@@ -156,6 +165,99 @@ function StartCountdown({ startDate }: { startDate: string | Date }) {
   );
 }
 
+/**
+ * Private, organizer-only note about a member (e.g. "pays late but always
+ * pays"). Never rendered when `isOrganizer` is false upstream, and never
+ * included in CSV exports, so other members can't see it.
+ */
+function OrganizerNoteCell({
+  note,
+  onSave,
+  onClear,
+}: {
+  note: OrganizerNote | null;
+  onSave: (text: string) => void;
+  onClear: () => void;
+}) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [draft, setDraft] = useState(note?.text ?? "");
+
+  if (isEditing) {
+    return (
+      <div className="flex min-w-[200px] flex-col gap-1.5">
+        <textarea
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="Private note (only you can see this)"
+          rows={2}
+          className="w-full rounded-md border border-gray-300 dark:border-[var(--border)] bg-white dark:bg-[var(--content)] px-2 py-1 text-xs text-gray-900 dark:text-[var(--text)] focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+        />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onSave(draft);
+              setIsEditing(false);
+            }}
+            className="rounded-md bg-[#4B6B76] px-2 py-1 text-xs font-medium text-white hover:bg-[#3D5A64]"
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDraft(note?.text ?? "");
+              setIsEditing(false);
+            }}
+            className="rounded-md border border-[var(--ov-14)] px-2 py-1 text-xs font-medium text-[var(--text)] hover:bg-[var(--ov-07)]"
+          >
+            Cancel
+          </button>
+          {note && (
+            <button
+              type="button"
+              onClick={() => {
+                onClear();
+                setDraft("");
+                setIsEditing(false);
+              }}
+              className="rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-w-[160px] flex-col items-start gap-1">
+      {note ? (
+        <>
+          <p className="whitespace-pre-wrap text-xs text-gray-700 dark:text-[var(--muted)]">{note.text}</p>
+          <span className="text-[11px] text-gray-400 dark:text-[var(--muted)]">
+            Last edited <RelativeTime date={note.updatedAt} />
+          </span>
+        </>
+      ) : (
+        <span className="text-xs text-gray-400 dark:text-[var(--muted)]">No note</span>
+      )}
+      <button
+        type="button"
+        onClick={() => {
+          setDraft(note?.text ?? "");
+          setIsEditing(true);
+        }}
+        className="text-xs font-medium text-[#4B6B76] hover:underline"
+      >
+        {note ? "Edit note" : "Add note"}
+      </button>
+    </div>
+  );
+}
+
 export function ParticipantList({
   participants,
   onSendReminder,
@@ -163,7 +265,25 @@ export function ParticipantList({
   startDate,
   isOrganizer = false,
   onStartCircle,
+  circleId,
 }: ParticipantListProps) {
+  const [notes, setNotes] = useState<Record<string, OrganizerNote>>({});
+
+  useEffect(() => {
+    if (!isOrganizer) return;
+    setNotes(getOrganizerNotes(circleId));
+  }, [isOrganizer, circleId]);
+
+  function handleSaveNote(address: string, text: string) {
+    saveOrganizerNote(circleId, address, text);
+    setNotes(getOrganizerNotes(circleId));
+  }
+
+  function handleClearNote(address: string) {
+    clearOrganizerNote(circleId, address);
+    setNotes(getOrganizerNotes(circleId));
+  }
+
   const seatsRemaining =
     typeof totalSeats === "number"
       ? Math.max(totalSeats - participants.length, 0)
@@ -287,13 +407,18 @@ export function ParticipantList({
 
       {/* Scrollable on mobile, full table on desktop */}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[480px] text-left text-sm">
+        <table className={`w-full text-left text-sm ${isOrganizer ? "min-w-[680px]" : "min-w-[480px]"}`}>
           <thead>
             <tr className="border-b border-gray-100 dark:border-[var(--border)] text-xs uppercase tracking-wide text-gray-400 dark:text-[var(--muted)]">
               <th className="w-10 px-4 py-2 font-medium"><input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all participants" /></th>
               <th className="px-4 py-2 font-medium">Participant</th>
               <th className="px-4 py-2 font-medium">Status</th>
               <th className="px-4 py-2 font-medium">Rounds paid</th>
+              {isOrganizer && (
+                <th className="px-4 py-2 font-medium">
+                  Notes <span className="normal-case text-gray-400 dark:text-[var(--muted)]">(private)</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100 dark:divide-[var(--border)]">
@@ -325,6 +450,15 @@ export function ParticipantList({
                 <td className="px-4 py-3 text-gray-700 dark:text-[var(--muted)]">
                   {participant.roundsPaid}
                 </td>
+                {isOrganizer && (
+                  <td className="px-4 py-3">
+                    <OrganizerNoteCell
+                      note={notes[participant.address.toLowerCase()] ?? null}
+                      onSave={(text) => handleSaveNote(participant.address, text)}
+                      onClear={() => handleClearNote(participant.address)}
+                    />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

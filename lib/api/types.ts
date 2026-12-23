@@ -25,10 +25,22 @@ export type ApiPayout = PayoutRecord;
 export type ApiNotification = Notification;
 
 /** The contract both the mock adapter and the HTTP adapter implement. */
+export interface PlatformStats {
+  /** Total amount saved across the platform (in the platform's primary unit). */
+  totalSaved: number;
+  /** Number of circles currently active. */
+  activeCircles: number;
+  /** Number of payouts completed. */
+  payoutsCompleted: number;
+  /** Display currency/symbol hint (e.g. "XLM"). */
+  currency?: string;
+}
+
 export interface ApiClient {
   getCircles(): Promise<ApiCircle[]>;
   getCircle(id: string): Promise<ApiCircle | null>;
   getContributions(): Promise<ApiContribution[]>;
   getPayouts(): Promise<ApiPayout[]>;
   getNotifications(): Promise<ApiNotification[]>;
+  getPlatformStats(): Promise<PlatformStats>;
 }

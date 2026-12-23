@@ -8,6 +8,7 @@ import { WalletProvider } from "@/contexts/WalletContext";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
+import { PrivacyProvider } from "@/contexts/PrivacyContext";
 import NetworkMismatchModal from "@/components/wallet/NetworkMismatchModal";
 
 function makeQueryClient() {
@@ -279,14 +280,16 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <LanguageProvider>
         <ThemeProvider>
-          <DensityProvider>
-            <WalletProvider>
-              <ToastProvider>
-                {children}
-                <CookieConsent />
-              </ToastProvider>
-            </WalletProvider>
-          </DensityProvider>
+          <PrivacyProvider>
+            <DensityProvider>
+              <WalletProvider>
+                <ToastProvider>
+                  {children}
+                  <CookieConsent />
+                </ToastProvider>
+              </WalletProvider>
+            </DensityProvider>
+          </PrivacyProvider>
         </ThemeProvider>
       </LanguageProvider>
       {isDevelopment && (

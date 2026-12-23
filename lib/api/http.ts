@@ -55,5 +55,9 @@ export function createHttpApiClient(baseUrl: string): ApiClient {
     async getNotifications(): Promise<ApiNotification[]> {
       return request<ApiNotification[]>(baseUrl, "/notifications");
     },
+
+    async getPlatformStats() {
+      return request(baseUrl, "/stats");
+    },
   };
 }

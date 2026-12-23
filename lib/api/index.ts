@@ -17,7 +17,7 @@
  */
 import { mockApiClient } from "./mock";
 import { createHttpApiClient } from "./http";
-import type { ApiClient, ApiCircle, ApiContribution, ApiPayout, ApiNotification } from "./types";
+import type { ApiClient, ApiCircle, ApiContribution, ApiPayout, ApiNotification, PlatformStats } from "./types";
 import { publicEnv } from "@/lib/env";
 
 const API_URL = publicEnv.apiUrl;
@@ -44,4 +44,8 @@ export function getNotifications(): Promise<ApiNotification[]> {
   return client.getNotifications();
 }
 
-export type { ApiCircle, ApiContribution, ApiPayout, ApiNotification, ApiClient } from "./types";
+export function getPlatformStats(): Promise<PlatformStats> {
+  return client.getPlatformStats();
+}
+
+export type { ApiCircle, ApiContribution, ApiPayout, ApiNotification, ApiClient, PlatformStats } from "./types";

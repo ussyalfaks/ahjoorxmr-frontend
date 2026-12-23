@@ -31,6 +31,7 @@ import { getParticipantProfile, getTrustScore } from "@/lib/participantProfile";
 import CircleReportsPanel from "@/components/circles/CircleReportsPanel";
 import CircleAutoRenewCard from "@/components/circles/CircleAutoRenewCard";
 import { getStoredCircle } from "@/lib/circleRenewal";
+import ProposalsSection from "@/components/proposals/ProposalsSection";
 
 const REQUESTS_KEY = "ahjoorxmr:circle-join-requests";
 const NOTIFICATIONS_KEY = "ahjoorxmr:notifications";
@@ -300,6 +301,38 @@ export default function CircleSettingsPage({
     }
   }
 
+  function fmtAddr(address: string) {
+    return address.length <= 12 ? address : `${address.slice(0, 6)}...${address.slice(-4)}`;
+  }
+
+  const handleProofDecision = (proof: ContributionProofSubmission, decision: "approved" | "rejected") => {
+    const notifications = JSON.parse(localStorage.getItem(NOTIFICATIONS_KEY) ?? "[]");
+    localStorage.setItem(NOTIFICATIONS_KEY, JSON.stringify([
+      {
+        id: `proof-${proof.id}-${Date.now()}`,
+        type: "payment_confirmed",
+        title: decision === "approved" ? "Payment proof approved" : "Payment proof rejected",
+        description:
+          decision === "approved"
+            ? `Your off-chain payment proof for round ${proof.round} (${proof.amount}) was approved and marked as paid.`
+            : `Your off-chain payment proof for round ${proof.round} (${proof.amount}) was rejected.${proof.rejectionReason ? ` Reason: ${proof.rejectionReason}` : ""}`,
+        timestamp: new Date().toISOString(),
+        href: `/dashboard/circles/${proof.circleId}`,
+        circleId: proof.circleId,
+        read: false,
+      },
+      ...notifications,
+    ]));
+    showToast({
+      title: decision === "approved" ? "Proof approved" : "Proof rejected",
+      message:
+        decision === "approved"
+          ? `${proof.memberName || fmtAddr(proof.memberAddress)}'s contribution was marked as paid.`
+          : `${proof.memberName || fmtAddr(proof.memberAddress)} was notified of the rejection.`,
+      variant: decision === "approved" ? "success" : "info",
+    });
+  };
+
   function updateRequest(request: CircleJoinRequest, nextStatus: "approved" | "rejected") {
     const organizerNote = window.prompt("Optional note for the requester:")?.trim() ?? "";
     const updated = { ...request, status: nextStatus, organizerNote, updatedAt: new Date().toISOString() };
@@ -523,6 +556,8 @@ export default function CircleSettingsPage({
         onCloseCircle={handleCloseCircle}
         onExtendRound={handleExtendRound}
       />
+
+      <ContributionProofQueue circleId={circle.id} onDecision={handleProofDecision} />
 
       {/* Broadcast announcement tool */}
       <AnnouncementComposer circleId={circle.id} circleName={circle.name} organizerAddress={CURRENT_WALLET} />
