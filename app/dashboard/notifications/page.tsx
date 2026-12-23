@@ -29,6 +29,8 @@ import { NOTIFICATION_CATEGORIES } from "@/types/notification";
 import { MOCK_NOTIFICATIONS } from "@/data/notifications";
 import RelativeTime from "@/components/ui/RelativeTime";
 import { useLoadMore } from "@/hooks/useLoadMore";
+import PullToRefresh from "@/components/ui/PullToRefresh";
+import { queryKeys } from "@/lib/queryKeys";
 import {
   getActiveNotificationSnoozes,
   getExpiredNotificationIds,
@@ -257,6 +259,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="space-y-8 pb-20 md:pb-0">
+      <PullToRefresh queries={[queryKeys.notifications.all()]} />
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-2">
