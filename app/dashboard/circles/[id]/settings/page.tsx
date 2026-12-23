@@ -28,6 +28,7 @@ import {
   type FaqItem,
 } from "@/lib/circleFaq";
 import { getParticipantProfile, getTrustScore } from "@/lib/participantProfile";
+import CircleReportsPanel from "@/components/circles/CircleReportsPanel";
 import CircleAutoRenewCard from "@/components/circles/CircleAutoRenewCard";
 import { getStoredCircle } from "@/lib/circleRenewal";
 
@@ -737,6 +738,9 @@ export default function CircleSettingsPage({
           </div>
         </div>
       </section>
+
+      {/* Member reports (organizers) */}
+      <CircleReportsPanel circleId={circle.id} />
 
       {/* Pause / resume */}
       <CirclePauseControls

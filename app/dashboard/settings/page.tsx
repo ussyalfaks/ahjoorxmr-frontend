@@ -31,6 +31,7 @@ import TimezoneSetting from "@/components/settings/TimezoneSetting";
 import { OPEN_SHORTCUTS_EVENT } from "@/components/ui/ShortcutsModal";
 import { Toggle } from "@/components/ui/Toggle";
 import AccountDataExport from "@/components/settings/AccountDataExport";
+import BlockedUsersSection from "@/components/settings/BlockedUsersSection";
 import {
   defaultContactSharingSettings,
   saveContactSharingSettings,
@@ -449,6 +450,8 @@ function SettingsContent() {
               <LanguageSelector variant="buttons" />
             </div>
           </section>
+
+          <BlockedUsersSection />
 
           <AccountDataExport />
 
