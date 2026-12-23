@@ -1,14 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Trophy, Flame, PiggyBank, Medal } from "lucide-react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Trophy, Flame, PiggyBank, Medal, Calendar, Users } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import Link from "next/link";
 import { formatCurrency, formatNumber } from "@/lib/currencyFormat";
+import { MOCK_CIRCLES } from "@/data/circles";
 
 const CURRENT_WALLET = "0x23g43gdaa8f2c5b1e9d0f7a34bc6e12d8a9f5c3b";
 
 type View = "savers" | "reliable";
+export type TimePeriod = "month" | "year" | "all";
+
+interface PeriodMetrics {
+  totalSaved: number;
+  onTimeStreak: number;
+}
 
 /**
  * Shape mirrors the aggregate a future `/api/leaderboard` would return per
@@ -21,22 +29,123 @@ interface LeaderboardEntry {
   tokenSymbol: string;
   onTimeStreak: number;
   circlesJoined: number;
+  circleIds: string[];
+  periodMetrics: Record<Exclude<TimePeriod, "all">, PeriodMetrics>;
 }
 
 const MOCK_LEADERBOARD: LeaderboardEntry[] = [
-  { address: "0xemeka4b2c8f1d9e0a7b3c5d6e8f2a1b4c7d9e0f", alias: "Emeka", totalSaved: 4820, tokenSymbol: "USDT", onTimeStreak: 18, circlesJoined: 6 },
-  { address: "0xamina5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b", alias: "Amina", totalSaved: 4310, tokenSymbol: "USDT", onTimeStreak: 24, circlesJoined: 5 },
-  { address: CURRENT_WALLET, alias: "You", totalSaved: 3960, tokenSymbol: "USDT", onTimeStreak: 12, circlesJoined: 4 },
-  { address: "0xemmanuel9c3d5e7f1a2b4c6d8e0f2a3b5c7d9e1", alias: "Emmanuel", totalSaved: 3540, tokenSymbol: "USDT", onTimeStreak: 21, circlesJoined: 5 },
-  { address: "0xkola7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4", alias: "Kola", totalSaved: 2870, tokenSymbol: "USDT", onTimeStreak: 9, circlesJoined: 3 },
-  { address: "0x333abc1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7", totalSaved: 2450, tokenSymbol: "USDT", onTimeStreak: 15, circlesJoined: 4 },
-  { address: "0x444def2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8", totalSaved: 1980, tokenSymbol: "USDT", onTimeStreak: 7, circlesJoined: 2 },
-  { address: "0x555ghi3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9", totalSaved: 1620, tokenSymbol: "USDT", onTimeStreak: 11, circlesJoined: 3 },
+  {
+    address: "0xemeka4b2c8f1d9e0a7b3c5d6e8f2a1b4c7d9e0f",
+    alias: "Emeka",
+    totalSaved: 4820,
+    tokenSymbol: "USDT",
+    onTimeStreak: 18,
+    circlesJoined: 6,
+    circleIds: ["1", "3", "4"],
+    periodMetrics: {
+      year: { totalSaved: 2450, onTimeStreak: 10 },
+      month: { totalSaved: 450, onTimeStreak: 3 },
+    },
+  },
+  {
+    address: "0xamina5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b",
+    alias: "Amina",
+    totalSaved: 4310,
+    tokenSymbol: "USDT",
+    onTimeStreak: 24,
+    circlesJoined: 5,
+    circleIds: ["1", "4", "5"],
+    periodMetrics: {
+      year: { totalSaved: 2680, onTimeStreak: 14 },
+      month: { totalSaved: 620, onTimeStreak: 4 },
+    },
+  },
+  {
+    address: CURRENT_WALLET,
+    alias: "You",
+    totalSaved: 3960,
+    tokenSymbol: "USDT",
+    onTimeStreak: 12,
+    circlesJoined: 4,
+    circleIds: ["1", "2"],
+    periodMetrics: {
+      year: { totalSaved: 2100, onTimeStreak: 9 },
+      month: { totalSaved: 540, onTimeStreak: 4 },
+    },
+  },
+  {
+    address: "0xemmanuel9c3d5e7f1a2b4c6d8e0f2a3b5c7d9e1",
+    alias: "Emmanuel",
+    totalSaved: 3540,
+    tokenSymbol: "USDT",
+    onTimeStreak: 21,
+    circlesJoined: 5,
+    circleIds: ["2", "3", "6"],
+    periodMetrics: {
+      year: { totalSaved: 1920, onTimeStreak: 12 },
+      month: { totalSaved: 380, onTimeStreak: 2 },
+    },
+  },
+  {
+    address: "0xkola7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4",
+    alias: "Kola",
+    totalSaved: 2870,
+    tokenSymbol: "USDT",
+    onTimeStreak: 9,
+    circlesJoined: 3,
+    circleIds: ["2", "5"],
+    periodMetrics: {
+      year: { totalSaved: 1640, onTimeStreak: 7 },
+      month: { totalSaved: 300, onTimeStreak: 2 },
+    },
+  },
+  {
+    address: "0x333abc1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7",
+    totalSaved: 2450,
+    tokenSymbol: "USDT",
+    onTimeStreak: 15,
+    circlesJoined: 4,
+    circleIds: ["3", "6"],
+    periodMetrics: {
+      year: { totalSaved: 1410, onTimeStreak: 8 },
+      month: { totalSaved: 250, onTimeStreak: 2 },
+    },
+  },
+  {
+    address: "0x444def2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8",
+    totalSaved: 1980,
+    tokenSymbol: "USDT",
+    onTimeStreak: 7,
+    circlesJoined: 2,
+    circleIds: ["3", "4"],
+    periodMetrics: {
+      year: { totalSaved: 1120, onTimeStreak: 5 },
+      month: { totalSaved: 200, onTimeStreak: 1 },
+    },
+  },
+  {
+    address: "0x555ghi3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9",
+    totalSaved: 1620,
+    tokenSymbol: "USDT",
+    onTimeStreak: 11,
+    circlesJoined: 3,
+    circleIds: ["4", "5", "6"],
+    periodMetrics: {
+      year: { totalSaved: 980, onTimeStreak: 6 },
+      month: { totalSaved: 400, onTimeStreak: 3 },
+    },
+  },
 ];
 
 const VIEWS: { value: View; label: string; icon: typeof Trophy }[] = [
   { value: "savers", label: "Top Savers", icon: PiggyBank },
   { value: "reliable", label: "Most Reliable", icon: Flame },
+];
+
+const PERIODS: { value: TimePeriod; label: string }[] = [
+  { value: "month", label: "This month" },
+  { value: "year", label: "This year" },
+  { value: "all", label: "All time" },
 ];
 
 const RANK_ACCENT: Record<number, string> = {
@@ -47,6 +156,11 @@ const RANK_ACCENT: Record<number, string> = {
 
 function shortAddress(address: string) {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
+}
+
+function parsePeriod(value: string | null): TimePeriod {
+  if (value === "month" || value === "year" || value === "all") return value;
+  return "all";
 }
 
 function RankBadge({ rank }: { rank: number }) {
@@ -81,7 +195,14 @@ function LeaderboardSkeleton() {
   );
 }
 
-export default function LeaderboardPage() {
+function LeaderboardContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const period = parsePeriod(searchParams.get("period"));
+  const circleFilter = searchParams.get("circle") ?? "all";
+
   const [view, setView] = useState<View>("savers");
   const [loading, setLoading] = useState(true);
 
@@ -91,14 +212,49 @@ export default function LeaderboardPage() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  const updateFilter = (nextPeriod: TimePeriod, nextCircle: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextPeriod === "all") {
+      params.delete("period");
+    } else {
+      params.set("period", nextPeriod);
+    }
+    if (nextCircle === "all") {
+      params.delete("circle");
+    } else {
+      params.set("circle", nextCircle);
+    }
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
+
   const ranked = useMemo(() => {
-    const sorted = [...MOCK_LEADERBOARD].sort((a, b) =>
+    const filtered =
+      circleFilter === "all"
+        ? MOCK_LEADERBOARD
+        : MOCK_LEADERBOARD.filter((entry) =>
+            entry.circleIds.includes(circleFilter)
+          );
+
+    const mapped = filtered.map((entry) => {
+      const metrics =
+        period === "all"
+          ? { totalSaved: entry.totalSaved, onTimeStreak: entry.onTimeStreak }
+          : entry.periodMetrics[period];
+      return {
+        ...entry,
+        totalSaved: metrics.totalSaved,
+        onTimeStreak: metrics.onTimeStreak,
+      };
+    });
+
+    const sorted = mapped.sort((a, b) =>
       view === "savers"
         ? b.totalSaved - a.totalSaved
         : b.onTimeStreak - a.onTimeStreak
     );
     return sorted.map((entry, i) => ({ ...entry, rank: i + 1 }));
-  }, [view]);
+  }, [view, period, circleFilter]);
 
   const currentUser = ranked.find((e) => e.address === CURRENT_WALLET);
   const isEmpty = ranked.length === 0;
@@ -130,29 +286,87 @@ export default function LeaderboardPage() {
         )}
       </div>
 
-      {/* View toggle */}
-      <div
-        className="flex border-b border-[#ffffff1a]"
-        role="tablist"
-        aria-label="Leaderboard views"
-      >
-        {VIEWS.map(({ value, label, icon: Icon }) => (
-          <button
-            key={value}
-            role="tab"
-            aria-selected={view === value}
-            aria-controls="leaderboard-panel"
-            onClick={() => setView(value)}
-            className={`flex items-center gap-2 px-6 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76] focus-visible:ring-inset -mb-px ${
-              view === value
-                ? "text-white border-b-2 border-white"
-                : "text-[#9A9A9A] hover:text-white border-b-2 border-transparent"
-            }`}
+      {/* Filters & View toggle */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-[#ffffff1a] pb-3">
+        <div
+          className="flex"
+          role="tablist"
+          aria-label="Leaderboard views"
+        >
+          {VIEWS.map(({ value, label, icon: Icon }) => (
+            <button
+              key={value}
+              role="tab"
+              aria-selected={view === value}
+              aria-controls="leaderboard-panel"
+              onClick={() => setView(value)}
+              className={`flex items-center gap-2 px-6 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76] focus-visible:ring-inset -mb-3.5 ${
+                view === value
+                  ? "text-white border-b-2 border-white"
+                  : "text-[#9A9A9A] hover:text-white border-b-2 border-transparent"
+              }`}
+            >
+              <Icon size={15} aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Time period filter */}
+          <div
+            className="inline-flex items-center rounded-xl border border-[#ffffff1a] bg-[#18181A] p-1"
+            role="group"
+            aria-label="Time period filter"
           >
-            <Icon size={15} aria-hidden="true" />
-            {label}
-          </button>
-        ))}
+            <Calendar
+              size={14}
+              className="ml-2 mr-1.5 text-[#9A9A9A]"
+              aria-hidden="true"
+            />
+            {PERIODS.map((p) => (
+              <button
+                key={p.value}
+                type="button"
+                aria-pressed={period === p.value}
+                onClick={() => updateFilter(p.value, circleFilter)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76] ${
+                  period === p.value
+                    ? "bg-[#4B6B76] text-white"
+                    : "text-[#9A9A9A] hover:text-white"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Circle filter */}
+          <div className="relative flex items-center">
+            <Users
+              size={14}
+              className="pointer-events-none absolute left-3 text-[#9A9A9A]"
+              aria-hidden="true"
+            />
+            <label htmlFor="leaderboard-circle-filter" className="sr-only">
+              Filter by circle
+            </label>
+            <select
+              id="leaderboard-circle-filter"
+              aria-label="Filter by circle"
+              value={circleFilter}
+              onChange={(e) => updateFilter(period, e.target.value)}
+              className="rounded-xl border border-[#ffffff1a] bg-[#18181A] py-2 pl-8 pr-8 text-xs font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76]"
+            >
+              <option value="all">All circles</option>
+              {MOCK_CIRCLES.map((circle) => (
+                <option key={circle.id} value={circle.id}>
+                  {circle.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
       </div>
 
       <div id="leaderboard-panel" role="tabpanel">
@@ -167,8 +381,9 @@ export default function LeaderboardPage() {
               Not enough data yet
             </h2>
             <p className="mt-2 max-w-md text-sm leading-6 text-[#A1A1AA]">
-              Once circles complete their first rounds, top savers and the most
-              reliable contributors will be ranked here.
+              {circleFilter !== "all"
+                ? "No ranked participants found for this circle yet."
+                : "Once circles complete their first rounds, top savers and the most reliable contributors will be ranked here."}
             </p>
           </div>
         ) : (
@@ -303,5 +518,13 @@ export default function LeaderboardPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function LeaderboardPage() {
+  return (
+    <Suspense fallback={<LeaderboardSkeleton />}>
+      <LeaderboardContent />
+    </Suspense>
   );
 }
