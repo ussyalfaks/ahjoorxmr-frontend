@@ -31,6 +31,7 @@ import TimezoneSetting from "@/components/settings/TimezoneSetting";
 import { OPEN_SHORTCUTS_EVENT } from "@/components/ui/ShortcutsModal";
 import { Toggle } from "@/components/ui/Toggle";
 import AccountDataExport from "@/components/settings/AccountDataExport";
+import PrivacyModeSettings from "@/components/settings/PrivacyModeSettings";
 import {
   defaultContactSharingSettings,
   saveContactSharingSettings,
@@ -38,16 +39,26 @@ import {
   type ContactSharingSettings,
 } from "@/lib/contactDirectory";
 import { NOTIFICATION_GROUPING_STORAGE_KEY } from "@/lib/notificationGroups";
+import {
+  MAX_BIO_LENGTH,
+  MAX_SOCIAL_LINKS,
+  saveProfileDetails,
+  validateSocialUrl,
+} from "@/lib/profileDetails";
 
 const STORAGE_KEY = "ahjoorxmr:settings";
 
 interface StoredProfileSettings {
   displayName: string;
+  bio: string;
+  socialLinks: string[];
   contactSharing: ContactSharingSettings;
 }
 
 const defaultProfileSettings: StoredProfileSettings = {
   displayName: "",
+  bio: "",
+  socialLinks: [],
   contactSharing: defaultContactSharingSettings,
 };
 
@@ -318,9 +329,11 @@ function AutoLogoutSection() {
 function SettingsContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const tabParam = searchParams.get("tab") as SettingsTab | null;
   const [activeTab, setActiveTab] = useState<SettingsTab>(tabParam ?? "general");
   const [profile, setProfile] = useState<StoredProfileSettings>(defaultProfileSettings);
+  const [linkErrors, setLinkErrors] = useState<Record<number, string>>({});
   const [saved, setSaved] = useState(false);
   const { activeWalletAddress } = useWallet();
   const connectedAddress = activeWalletAddress ?? MOCK_WALLET_ADDRESS;
@@ -350,8 +363,38 @@ function SettingsContent() {
   };
 
   const handleSave = () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-    saveContactSharingSettings(connectedAddress, profile.contactSharing);
+    const nextErrors: Record<number, string> = {};
+    const validLinks: string[] = [];
+
+    profile.socialLinks.slice(0, MAX_SOCIAL_LINKS).forEach((raw, idx) => {
+      const trimmed = raw.trim();
+      if (!trimmed) return;
+      const res = validateSocialUrl(trimmed);
+      if (!res.valid) {
+        nextErrors[idx] = res.error ?? "Invalid URL";
+      } else if (res.normalized) {
+        validLinks.push(res.normalized);
+      }
+    });
+
+    setLinkErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      return;
+    }
+
+    const updatedProfile: StoredProfileSettings = {
+      ...profile,
+      bio: profile.bio.slice(0, MAX_BIO_LENGTH),
+      socialLinks: validLinks,
+    };
+
+    setProfile(updatedProfile);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedProfile));
+    saveContactSharingSettings(connectedAddress, updatedProfile.contactSharing);
+    saveProfileDetails(connectedAddress, {
+      bio: updatedProfile.bio,
+      socialLinks: updatedProfile.socialLinks,
+    });
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
   };
@@ -409,6 +452,98 @@ function SettingsContent() {
                 placeholder="Your name"
                 className="w-full px-3 py-2 rounded-lg bg-[var(--modal)] border border-[var(--ov-10)] text-sm text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76]"
               />
+            </div>
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label htmlFor="profile-bio" className="block text-xs font-semibold text-[var(--muted)]">
+                  Bio
+                </label>
+                <span
+                  id="profile-bio-counter"
+                  className="text-xs text-[var(--muted)]"
+                  aria-live="polite"
+                >
+                  {profile.bio.length}/{MAX_BIO_LENGTH}
+                </span>
+              </div>
+              <textarea
+                id="profile-bio"
+                rows={3}
+                maxLength={MAX_BIO_LENGTH}
+                aria-describedby="profile-bio-counter"
+                value={profile.bio}
+                onChange={(e) =>
+                  setProfile({
+                    ...profile,
+                    bio: e.target.value.slice(0, MAX_BIO_LENGTH),
+                  })
+                }
+                placeholder="Tell circle members a bit about yourself"
+                className="w-full px-3 py-2 rounded-lg bg-[var(--modal)] border border-[var(--ov-10)] text-sm text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76]"
+              />
+            </div>
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="block text-xs font-semibold text-[var(--muted)]">
+                  Social links (up to {MAX_SOCIAL_LINKS})
+                </span>
+                {profile.socialLinks.length < MAX_SOCIAL_LINKS && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setProfile({
+                        ...profile,
+                        socialLinks: [...profile.socialLinks, ""],
+                      })
+                    }
+                    className="text-xs font-semibold text-[#4B6B76] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76]"
+                  >
+                    + Add link
+                  </button>
+                )}
+              </div>
+              <div className="space-y-2">
+                {profile.socialLinks.map((link, idx) => (
+                  <div key={idx} className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="url"
+                        aria-label={`Social link ${idx + 1}`}
+                        aria-invalid={Boolean(linkErrors[idx])}
+                        value={link}
+                        onChange={(e) => {
+                          const nextLinks = [...profile.socialLinks];
+                          nextLinks[idx] = e.target.value;
+                          setProfile({ ...profile, socialLinks: nextLinks });
+                          if (linkErrors[idx]) {
+                            const nextErrors = { ...linkErrors };
+                            delete nextErrors[idx];
+                            setLinkErrors(nextErrors);
+                          }
+                        }}
+                        placeholder="https://x.com/username"
+                        className="flex-1 px-3 py-2 rounded-lg bg-[var(--modal)] border border-[var(--ov-10)] text-sm text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4B6B76]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextLinks = profile.socialLinks.filter((_, i) => i !== idx);
+                          setProfile({ ...profile, socialLinks: nextLinks });
+                          setLinkErrors({});
+                        }}
+                        className="px-2.5 py-2 rounded-lg border border-[var(--ov-10)] text-xs text-[var(--muted)] hover:text-[var(--text)]"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    {linkErrors[idx] && (
+                      <p role="alert" className="text-xs text-red-500">
+                        {linkErrors[idx]}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
             <div>
               <label className="block text-xs font-semibold text-[var(--muted)] mb-2">
@@ -474,9 +609,11 @@ function SettingsContent() {
 
       {activeTab === "security" && (
         <div className="space-y-6">
+          <PrivacyModeSettings />
           <TwoFactorSetup accountLabel={connectedAddress} />
           <PasskeyManager />
           <ActiveSessionsManager />
+          <SpendingLimitSetting />
           <AutoLogoutSection />
         </div>
       )}
@@ -490,11 +627,20 @@ function SettingsContent() {
           <p className="text-xs text-[var(--muted)] leading-relaxed">
             These actions are irreversible. Please proceed with caution.
           </p>
-          <button className="px-4 py-2 rounded-lg border border-red-500/40 text-red-500 text-sm font-semibold hover:bg-red-500/10 transition-colors">
+          <button
+            onClick={() => setShowDeleteModal(true)}
+            className="px-4 py-2 rounded-lg border border-red-500/40 text-red-500 text-sm font-semibold hover:bg-red-500/10 transition-colors"
+          >
             Delete account
           </button>
         </section>
       )}
+
+      <DeleteAccountModal
+        isOpen={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+        walletAddress={connectedAddress}
+      />
 
       <div className="flex items-center gap-2 text-xs text-[var(--muted)]">
         <HelpCircle size={14} aria-hidden="true" />
@@ -514,5 +660,8 @@ export default function SettingsPage() {
     <Suspense fallback={<div className="p-6 text-sm text-[var(--muted)]">Loading settings…</div>}>
       <SettingsContent />
     </Suspense>
+  );
+}
+e>
   );
 }

@@ -7,6 +7,7 @@ import NotificationDropdown from "@/components/layout/NotificationDropdown";
 import OnboardingModal from "@/components/modals/OnboardingModal";
 import DashboardHeaderSearch from "@/components/layout/DashboardHeaderSearch";
 import ThemeToggle from "@/components/ui/ThemeToggle";
+import PrivacyToggle from "@/components/ui/PrivacyToggle";
 import InstallPWAButton from "@/components/ui/InstallPWAButton";
 import FeedbackWidget from "@/components/ui/FeedbackWidget";
 import ShortcutsModal from "@/components/ui/ShortcutsModal";
@@ -64,6 +65,7 @@ export default function DashboardLayout({
             <DashboardHeaderSearch />
             <ConnectionStatusIndicator />
             <InstallPWAButton />
+            <PrivacyToggle />
             <ThemeToggle />
             <NotificationDropdown />
             <div

@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, CircleCheck, Flame, ShieldCheck, TriangleAlert } from "lucide-react";
 import { getParticipantProfile, getTrustScore } from "@/lib/participantProfile";
-import { getParticipantContributionsByDate } from "@/lib/contributionHeatmap";
-import ContributionHeatmap from "@/components/profile/ContributionHeatmap";
+import ProfileBioAndLinks from "@/components/profile/ProfileBioAndLinks";
 
 function formatAddress(address: string) {
   return `${address.slice(0, 10)}...${address.slice(-8)}`;
@@ -37,6 +36,11 @@ export default async function ParticipantProfilePage({
             <h1 className="mt-3 text-3xl font-bold font-sora text-[var(--text)]">{profile.displayName}</h1>
             <p className="mt-2 break-all font-mono text-sm text-[var(--muted)]">{formatAddress(profile.address)}</p>
             <p className="mt-4 text-sm text-[var(--muted)]">Member since {profile.memberSince}</p>
+            <ProfileBioAndLinks
+              address={profile.address}
+              initialBio={profile.bio}
+              initialLinks={profile.socialLinks}
+            />
           </div>
           <div className="flex shrink-0 items-center gap-3 rounded-2xl bg-[var(--modal)] px-4 py-3" aria-label={`Trust score ${trust.score} out of 100, ${trust.label}`}>
             <ShieldCheck size={28} className="text-green-600 dark:text-green-400" aria-hidden="true" />

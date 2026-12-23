@@ -37,4 +37,19 @@ export const mockApiClient: ApiClient = {
   async getNotifications(): Promise<ApiNotification[]> {
     return delay([...MOCK_NOTIFICATIONS]);
   },
+
+  async getPlatformStats() {
+    // Derive from mock data so the fallback feels grounded.
+    const totalSaved = MOCK_CONTRIBUTIONS
+      .filter((c) => c.status === "completed")
+      .reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+    const activeCircles = MOCK_CIRCLES.filter((c) => c.status === "active").length;
+    const payoutsCompleted = MOCK_PAYOUT_HISTORY.filter((p) => p.status === "completed").length;
+    return delay({
+      totalSaved,
+      activeCircles,
+      payoutsCompleted,
+      currency: "XLM",
+    });
+  },
 };

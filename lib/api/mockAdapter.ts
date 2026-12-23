@@ -88,4 +88,14 @@ export const mockAdapter: ApiClient = {
       expiresIn: 60 * 60,
     };
   },
+
+  async getPlatformStats() {
+    const totalSaved = MOCK_CONTRIBUTIONS
+      .filter((c) => c.status === "completed")
+      .reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+    const activeCircles = MOCK_CIRCLES.filter((c) => c.status === "active").length;
+    const payoutsCompleted = MOCK_PAYOUT_HISTORY.filter((p) => p.status === "completed").length;
+    await delay(SIMULATED_LATENCY_MS);
+    return { totalSaved, activeCircles, payoutsCompleted, currency: "XLM" };
+  },
 };

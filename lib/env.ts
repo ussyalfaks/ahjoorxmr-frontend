@@ -20,6 +20,9 @@ const publicEnvSchema = z
     ),
     NEXT_PUBLIC_OFFRAMP_ENABLED: z.enum(["true", "false"]).default("true"),
     NEXT_PUBLIC_OFFRAMP_PARTNER: z.string().min(1).default("Bank transfer partner"),
+    NEXT_PUBLIC_MAINTENANCE_MODE: z.enum(["true", "false"]).default("false"),
+    NEXT_PUBLIC_MAINTENANCE_MESSAGE: optionalEnv(z.string().min(1)),
+    NEXT_PUBLIC_MAINTENANCE_END_TIME: optionalEnv(z.string().min(1)),
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   })
   .superRefine((values, context) => {
@@ -45,6 +48,9 @@ const publicResult = publicEnvSchema.safeParse({
   NEXT_PUBLIC_HEARTBEAT_URL: process.env.NEXT_PUBLIC_HEARTBEAT_URL,
   NEXT_PUBLIC_OFFRAMP_ENABLED: process.env.NEXT_PUBLIC_OFFRAMP_ENABLED,
   NEXT_PUBLIC_OFFRAMP_PARTNER: process.env.NEXT_PUBLIC_OFFRAMP_PARTNER,
+  NEXT_PUBLIC_MAINTENANCE_MODE: process.env.NEXT_PUBLIC_MAINTENANCE_MODE,
+  NEXT_PUBLIC_MAINTENANCE_MESSAGE: process.env.NEXT_PUBLIC_MAINTENANCE_MESSAGE,
+  NEXT_PUBLIC_MAINTENANCE_END_TIME: process.env.NEXT_PUBLIC_MAINTENANCE_END_TIME,
   NODE_ENV: process.env.NODE_ENV,
 });
 
@@ -91,6 +97,11 @@ export const publicEnv = {
   heartbeatUrl: parsedPublicEnv.NEXT_PUBLIC_HEARTBEAT_URL,
   offrampEnabled: parsedPublicEnv.NEXT_PUBLIC_OFFRAMP_ENABLED === "true",
   offrampPartner: parsedPublicEnv.NEXT_PUBLIC_OFFRAMP_PARTNER,
+  maintenanceMode: parsedPublicEnv.NEXT_PUBLIC_MAINTENANCE_MODE === "true",
+  maintenanceMessage:
+    parsedPublicEnv.NEXT_PUBLIC_MAINTENANCE_MESSAGE ??
+    "We’re performing scheduled maintenance. Please check back soon.",
+  maintenanceEndTime: parsedPublicEnv.NEXT_PUBLIC_MAINTENANCE_END_TIME ?? "",
 };
 
 export const isDevelopment = parsedPublicEnv.NODE_ENV === "development";

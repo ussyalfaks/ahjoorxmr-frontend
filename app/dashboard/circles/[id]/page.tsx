@@ -666,7 +666,7 @@ export default function CircleDetailPage({
   );
 
   const handlePostComment = useCallback(
-    async (body: string) => {
+    async (body: string, attachments?: import("@/types/discussion").CommentAttachment[]) => {
       // Simulate network latency; swap for a real POST/mutation here.
       await new Promise((resolve) => setTimeout(resolve, 300));
       setComments((current) => [
@@ -677,6 +677,7 @@ export default function CircleDetailPage({
           author: CURRENT_WALLET,
           body,
           createdAt: new Date(),
+          attachments: attachments && attachments.length > 0 ? attachments : undefined,
         },
       ]);
     },
@@ -775,11 +776,28 @@ export default function CircleDetailPage({
 
   const handleDeleteComment = useCallback(
     (commentId: string) => {
-      setComments((current) => current.filter((c) => c.id !== commentId));
+      setComments((current) =>
+        current.map((c) =>
+          c.id === commentId ? { ...c, isDeleted: true, deletedByAuthor: true, body: "" } : c
+        )
+      );
       showToast({
         title: "Comment deleted",
         variant: "success",
       });
+    },
+    [showToast]
+  );
+
+  const handleEditComment = useCallback(
+    async (commentId: string, body: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      setComments((current) =>
+        current.map((c) =>
+          c.id === commentId ? { ...c, body, editedAt: new Date() } : c
+        )
+      );
+      showToast({ title: "Message updated", variant: "success" });
     },
     [showToast]
   );
@@ -1744,6 +1762,7 @@ export default function CircleDetailPage({
               canModerate={moderation.canModerate}
               canPin={moderation.canPin}
               onReply={handleReplyComment}
+              onEditComment={handleEditComment}
               onPin={handlePinComment}
               onUnpin={handleUnpinComment}
               onDeleteComment={handleDeleteComment}

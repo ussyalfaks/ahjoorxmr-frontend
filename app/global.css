@@ -310,3 +310,96 @@ table td {
     color: #b45309 !important;
   }
 }
+
+/* Print-friendly styles for statements and reports */
+@media print {
+  :root,
+  .dark {
+    --bg: #ffffff;
+    --bg2: #ffffff;
+    --surface: #ffffff;
+    --card: #ffffff;
+    --card2: #ffffff;
+    --modal: #ffffff;
+    --content: #ffffff;
+    --content-hover: #ffffff;
+    --elevated: #ffffff;
+    --elevated-hover: #ffffff;
+    --text: #000000;
+    --muted: #333333;
+    --muted2: #111111;
+    --faint: #444444;
+    --border: #d1d5db;
+    --ov-0a: rgba(0, 0, 0, 0.04);
+    --ov-0f: rgba(0, 0, 0, 0.08);
+    --ov-14: rgba(0, 0, 0, 0.1);
+    color-scheme: light;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: economy;
+    print-color-adjust: economy;
+  }
+
+  /* Hide navigation and app chrome */
+  nav,
+  aside,
+  footer,
+  header,
+  .mobile-bottom-nav,
+  [data-print-hide="true"] {
+    display: none !important;
+  }
+
+  /* Hide common interactive controls in print */
+  button:not([data-print-show="true"]),
+  [role="dialog"] {
+    display: none !important;
+  }
+
+  /* Re-show buttons that are explicitly marked (none by default) */
+  .print\:block {
+    display: block !important;
+  }
+
+  a {
+    color: #000000;
+  }
+
+  /* Tables: avoid row splits across pages */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr,
+  td,
+  th {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Utility support */
+  .print\:hidden {
+    display: none !important;
+  }
+
+  .print\:text-black {
+    color: #000000 !important;
+  }
+
+  .print\:border {
+    border: 1px solid #d1d5db !important;
+  }
+
+  .print\:border-gray-300 {
+    border-color: #d1d5db !important;
+  }
+}
