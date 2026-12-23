@@ -4,7 +4,7 @@
  * touching the components.
  */
 
-export type DisputeReason = "missed_payment" | "wrong_amount" | "other";
+export type DisputeReason = "missed_payment" | "wrong_amount" | "payout_not_received" | "other";
 
 export type DisputeStatus = "open" | "under_review" | "resolved";
 
@@ -28,6 +28,7 @@ export interface Dispute {
 export const DISPUTE_REASON_LABELS: Record<DisputeReason, string> = {
   missed_payment: "Missed Payment",
   wrong_amount: "Wrong Amount",
+  payout_not_received: "Payout Not Received",
   other: "Other",
 };
 
