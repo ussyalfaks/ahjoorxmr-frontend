@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Check, Clock, CircleDot } from "lucide-react";
+import { ChevronDown, Check, Clock, CircleDot, BadgeCheck, Flag } from "lucide-react";
 import { Avatar } from "@/components/circles/ParticipantList";
 import { truncateAddress } from "@/contexts/WalletContext";
+import { usePayoutConfirmations } from "@/hooks/usePayoutConfirmations";
 
 interface TimelineParticipant {
   address: string;
@@ -28,7 +29,7 @@ export interface PayoutRound {
   isCurrentUser: boolean;
 }
 
-type PayoutScheduleTimelineProps =
+type PayoutScheduleTimelineProps = (
   | {
       /** Pre-built schedule — caller provides fully-assembled rounds. */
       rounds: PayoutRound[];
@@ -51,7 +52,11 @@ type PayoutScheduleTimelineProps =
       nextPayoutDeadline?: Date | null;
       /** Whose row to highlight — typically the signed-in wallet's address. */
       currentUserAddress: string;
-    };
+    }
+) & {
+  /** #414: when set, paid rounds show whether the recipient confirmed receipt. */
+  circleId?: string;
+};
 
 type RoundStatus = "paid" | "current" | "upcoming";
 
@@ -105,6 +110,7 @@ export default function PayoutScheduleTimeline(props: PayoutScheduleTimelineProp
   // important content (status, actions) isn't pushed below a long list
   // on a small screen; desktop shows it open since there's room.
   const [collapsed, setCollapsed] = useState(true);
+  const confirmations = usePayoutConfirmations(props.circleId);
 
   // Support both the pre-built `rounds` prop and the raw-data props.
   const schedule: ScheduleRound[] = props.rounds
@@ -169,6 +175,7 @@ export default function PayoutScheduleTimeline(props: PayoutScheduleTimelineProp
           const Icon = config.icon;
           const isYou = isCurrentUser(row);
           const isLast = index === schedule.length - 1;
+          const confirmation = row.status === "paid" ? confirmations[row.round] : undefined;
 
           return (
             <li key={row.round} className="relative flex gap-3 pb-6 last:pb-0">
@@ -208,7 +215,24 @@ export default function PayoutScheduleTimeline(props: PayoutScheduleTimelineProp
                   </div>
                 </div>
 
-                <span className={`shrink-0 text-xs font-semibold ${config.text}`}>{config.label}</span>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span className={`text-xs font-semibold ${config.text}`}>{config.label}</span>
+                  {props.circleId && row.status === "paid" && (
+                    confirmation?.status === "confirmed" ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--success)]">
+                        <BadgeCheck size={12} aria-hidden="true" />
+                        Receipt confirmed {new Date(confirmation.updatedAt).toLocaleDateString()}
+                      </span>
+                    ) : confirmation?.status === "disputed" ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#FF5B5B]">
+                        <Flag size={12} aria-hidden="true" />
+                        Receipt disputed
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-[var(--muted)]">Awaiting confirmation</span>
+                    )
+                  )}
+                </div>
               </div>
             </li>
           );

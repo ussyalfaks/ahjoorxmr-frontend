@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useCallback, useEffect, useState, type FormEvent } from "react";
+import { use, useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, X as XIcon, Settings, BarChart3, LogOut, ChevronDown, Flag, Lock } from "lucide-react";
 import Link from "next/link";
@@ -20,7 +20,7 @@ import ReportIssueModal, {
 import ExportButton from "@/components/ui/ExportButton";
 import { useToast } from "@/components/ui/Toast";
 import type { CircleEvent, PenaltyConfig } from "@/types/circle";
-import type { Dispute } from "@/types/dispute";
+import type { Dispute, DisputeReason } from "@/types/dispute";
 import { type Comment, MAX_PINNED_COMMENTS } from "@/types/discussion";
 import type { ExportColumn, ExportRecord, ExportRow } from "@/lib/export";
 import CircleHealthIndicator from "@/components/circles/CircleHealthIndicator";
@@ -38,6 +38,8 @@ import { DownloadAgreementButton } from "@/components/circles/DownloadAgreementB
 import type { ModerationEvent } from "@/types/discussion";
 import WaitlistPositionCard from "@/components/circles/WaitlistPositionCard";
 import PayoutScheduleTimeline, { type PayoutRound } from "@/components/circles/PayoutScheduleTimeline";
+import PayoutReceiptConfirmation from "@/components/circles/PayoutReceiptConfirmation";
+import { markPayoutDisputed } from "@/lib/payoutConfirmations";
 import PayoutMethodSelector from "@/components/circles/PayoutMethodSelector";
 import PayoutMethodBadge from "@/components/circles/PayoutMethodBadge";
 import { getCircleCurrency, isPayoutInProgress } from "@/lib/payoutMethods";
@@ -475,6 +477,10 @@ export default function CircleDetailPage({
     MOCK_DISPUTES.filter((d) => d.circleId === id)
   );
   const [reportOpen, setReportOpen] = useState(false);
+  // #414: a payout recipient can dispute a specific past round instead of
+  // confirming receipt, so the report form isn't always for the current round.
+  const [reportRound, setReportRound] = useState<number | null>(null);
+  const [reportReason, setReportReason] = useState<DisputeReason>("missed_payment");
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [comments, setComments] = useState<Comment[]>(() =>
@@ -620,9 +626,25 @@ export default function CircleDetailPage({
     }
   }, [id]);
 
+  const openPayoutDispute = useCallback((round: number) => {
+    setReportRound(round);
+    setReportReason("payout_not_received");
+    setReportOpen(true);
+  }, []);
+
+  // Deep link from the payouts page: `?disputePayoutRound=N` opens the
+  // dispute form for that round in this circle's dispute resolution center.
+  useEffect(() => {
+    const round = Number(new URLSearchParams(window.location.search).get("disputePayoutRound"));
+    if (Number.isInteger(round) && round > 0) openPayoutDispute(round);
+  }, [openPayoutDispute]);
+
   const handleSubmitReport = useCallback(
     async ({ round, reason, note }: ReportIssueSubmission) => {
       await new Promise((resolve) => setTimeout(resolve, 400));
+      if (reason === "payout_not_received") {
+        markPayoutDisputed(id, round, CURRENT_WALLET);
+      }
       setDisputes((current) => [
         {
           id: `d-${Date.now()}`,
@@ -1353,7 +1375,11 @@ export default function CircleDetailPage({
               Claim Reward
             </button>
             <button
-              onClick={() => setReportOpen(true)}
+              onClick={() => {
+                setReportRound(null);
+                setReportReason("missed_payment");
+                setReportOpen(true);
+              }}
               className="inline-flex items-center gap-2 px-5 py-2.5 border border-[#FF5B5B33] bg-[#FF5B5B12] hover:bg-[#FF5B5B22] text-[#FF5B5B] text-sm font-medium rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5B5B]"
             >
               <Flag size={15} aria-hidden="true" />
@@ -1520,6 +1546,22 @@ export default function CircleDetailPage({
           </div>
         )}
 
+        {/* #414: recipient confirms (or disputes) payouts they've received */}
+        {circle.roundHistory
+          .filter((row) => row.recipient.toLowerCase() === CURRENT_WALLET.toLowerCase())
+          .map((row) => (
+            <PayoutReceiptConfirmation
+              key={row.round}
+              circleId={circle.id}
+              circleName={circle.name}
+              round={row.round}
+              amount={row.amount}
+              paidAt={row.completedAt}
+              recipient={CURRENT_WALLET}
+              onDispute={openPayoutDispute}
+            />
+          ))}
+
         {/* Payout Schedule */}
         <div>
           <div className="flex items-center mb-4">
@@ -1527,6 +1569,7 @@ export default function CircleDetailPage({
             <div className="ml-4 h-px bg-[var(--ov-1a)] w-full" aria-hidden="true" />
           </div>
           <PayoutScheduleTimeline
+            circleId={circle.id}
             participants={circle.participants}
             totalRounds={circle.totalRounds}
             currentRound={circle.currentRound}
@@ -1671,13 +1714,13 @@ export default function CircleDetailPage({
                 </h2>
                 <div className="ml-4 h-px bg-[var(--ov-1a)] w-full" aria-hidden="true" />
               </div>
-              <PayoutScheduleTimeline rounds={rounds} />
+              <PayoutScheduleTimeline rounds={rounds} circleId={circle.id} />
             </div>
           );
         })()}
 
         {/* Disputes */}
-        <div>
+        <div id="disputes" className="scroll-mt-24">
           <div className="flex items-center mb-4">
             <h2 className="text-lg font-bold font-sora text-white shrink-0">
               {circle.isOrganizer ? "Disputes" : "Your Reports"}
@@ -1791,7 +1834,8 @@ export default function CircleDetailPage({
         open={reportOpen}
         onClose={() => setReportOpen(false)}
         circleName={circle.name}
-        round={circle.currentRound}
+        round={reportRound ?? circle.currentRound}
+        initialReason={reportReason}
         onSubmit={handleSubmitReport}
       />
 

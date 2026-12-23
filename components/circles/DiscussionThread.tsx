@@ -24,6 +24,7 @@ import {
 } from "@/types/discussion";
 import { useCircleModeration } from "@/hooks/useCircleModeration";
 import RelativeTime from "@/components/ui/RelativeTime";
+import Identicon from "@/components/ui/Identicon";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { ModerationMenu, RemovedMessagePlaceholder } from "./ModerationMenu";
@@ -34,20 +35,7 @@ function truncateAddress(address: string): string {
 }
 
 function Avatar({ address, small = false }: { address: string; small?: boolean }) {
-  let hash = 0;
-  for (let index = 0; index < address.length; index++) {
-    hash = address.charCodeAt(index) + ((hash << 5) - hash);
-  }
-  const hue = Math.abs(hash) % 360;
-  return (
-    <div
-      aria-hidden="true"
-      className={`${small ? "h-6 w-6 text-[9px]" : "h-8 w-8 text-[11px]"} shrink-0 rounded-full flex items-center justify-center font-bold text-white`}
-      style={{ backgroundColor: `hsl(${hue}, 55%, 48%)` }}
-    >
-      {address.slice(2, 4).toUpperCase()}
-    </div>
-  );
+  return <Identicon address={address} size={small ? 24 : 32} />;
 }
 
 interface DiscussionThreadProps {
