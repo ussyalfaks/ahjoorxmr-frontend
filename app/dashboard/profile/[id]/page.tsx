@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, CircleCheck, ShieldCheck, TriangleAlert } from "lucide-react";
+import { ArrowLeft, CheckCircle2, CircleCheck, Flame, ShieldCheck, TriangleAlert } from "lucide-react";
 import { getParticipantProfile, getTrustScore } from "@/lib/participantProfile";
 import ProfileBioAndLinks from "@/components/profile/ProfileBioAndLinks";
 
@@ -17,6 +17,7 @@ export default async function ParticipantProfilePage({
   const profile = getParticipantProfile(address);
   const trust = getTrustScore(profile);
   const onTimePercent = Math.round(trust.onTimeRate * 100);
+  const contributionsByDate = getParticipantContributionsByDate(profile);
 
   return (
     <div className="mx-auto max-w-3xl space-y-8 pb-20 md:pb-0">
@@ -70,6 +71,27 @@ export default async function ParticipantProfilePage({
             <p className="mt-4 text-2xl font-bold text-[var(--text)]">{profile.disputes}</p>
             <p className="mt-1 text-sm text-[var(--muted)]">Disputes raised</p>
           </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="activity-heading">
+        <h2 id="activity-heading" className="mb-4 text-lg font-bold font-sora text-[var(--text)]">Saving streak &amp; activity</h2>
+        <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
+          <div className="flex flex-col justify-between rounded-2xl bg-[var(--content)] p-5">
+            <div className="flex items-center gap-2 text-amber-500">
+              <Flame size={20} aria-hidden="true" />
+              <span className="text-sm font-semibold text-[var(--text)]">On-time streak</span>
+            </div>
+            <div className="mt-4">
+              <p className="text-3xl font-bold font-sora text-[var(--text)]">{profile.onTimeContributions}</p>
+              <p className="mt-1 text-sm text-[var(--muted)]">On-time rounds</p>
+            </div>
+            <p className="mt-4 text-xs text-[var(--muted)]">
+              {onTimePercent}% reliability across {profile.totalContributions} total contributions
+            </p>
+          </div>
+
+          <ContributionHeatmap contributionsByDate={contributionsByDate} />
         </div>
       </section>
 
