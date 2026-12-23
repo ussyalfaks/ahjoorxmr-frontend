@@ -11,6 +11,24 @@ export const CIRCLE_CATEGORIES = [
 
 export type CircleCategory = (typeof CIRCLE_CATEGORIES)[number];
 
+export const CIRCLE_LANGUAGES = [
+  "en",
+  "es",
+  "fr",
+  "pt",
+  "ar",
+  "zh",
+  "hi",
+  "sw",
+  "yo",
+  "ig",
+  "ha",
+  "am",
+  "other",
+] as const;
+
+export type CircleLanguage = (typeof CIRCLE_LANGUAGES)[number];
+
 export interface Circle {
   id: string;
   name: string;
