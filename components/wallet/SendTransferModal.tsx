@@ -13,15 +13,17 @@ interface SendTransferModalProps {
   onClose: () => void;
   fromAddress: string;
   onSent: (transfer: { recipient: string; amount: number; memo?: string; memoType: MemoType }) => void;
+  /** Pre-fills the recipient, e.g. from a scanned QR code. */
+  initialRecipient?: string;
 }
 
 type Status = "idle" | "review" | "pending" | "success" | "error";
 
-export default function SendTransferModal({ open, onClose, fromAddress, onSent }: SendTransferModalProps) {
+export default function SendTransferModal({ open, onClose, fromAddress, onSent, initialRecipient }: SendTransferModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const [contacts] = useState<AddressBookContact[]>(() => getContacts());
   const [showContacts, setShowContacts] = useState(false);
-  const [recipient, setRecipient] = useState("");
+  const [recipient, setRecipient] = useState(initialRecipient ?? "");
   const [amount, setAmount] = useState("");
   const [memo, setMemo] = useState("");
   const [memoType, setMemoType] = useState<MemoType>("text");

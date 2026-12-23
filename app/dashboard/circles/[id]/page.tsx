@@ -49,9 +49,11 @@ import { useTimezone } from "@/hooks/useTimezone";
 import { generateCalendarIcs, downloadIcsFile } from "@/lib/calendarExport";
 import { detectCircleMilestones, celebrateMilestone } from "@/lib/milestoneCelebrations";
 import { recordLeftCircle } from "@/lib/circleRecommendations";
+import { addRecentlyViewedCircle, removeRecentlyViewedCircle } from "@/lib/recentlyViewedCircles";
 import CirclePausedBanner from "@/components/circles/CirclePausedBanner";
 import ContactDirectory from "@/components/circles/ContactDirectory";
 import CircleAutoRenewCard from "@/components/circles/CircleAutoRenewCard";
+import CatchUpPlanReview from "@/components/circles/CatchUpPlanReview";
 import { getStoredCircle } from "@/lib/circleRenewal";
 import {
   getContributionCreditLedger,
@@ -560,6 +562,14 @@ export default function CircleDetailPage({
   const [openFaqId, setOpenFaqId] = useState<string | null>(null);
 
   const moderation = useCircleModeration(circle, CURRENT_WALLET);
+
+  // Track recently viewed circles (#419); a circle that no longer exists is
+  // dropped from the list instead.
+  const circleName = circle?.name;
+  useEffect(() => {
+    if (circleName) addRecentlyViewedCircle({ id, name: circleName });
+    else removeRecentlyViewedCircle(id);
+  }, [id, circleName]);
 
   // Celebrate milestones this circle has reached (each plays once per user).
   useEffect(() => {
@@ -1417,6 +1427,11 @@ export default function CircleDetailPage({
               </button>
             </div>
           </form>
+        )}
+
+        {/* Catch-up plan proposals for missed contributions (#415) */}
+        {canManageCircle && circle.status !== "completed" && (
+          <CatchUpPlanReview circleId={circle.id} reviewer={CURRENT_WALLET} penalty={circle.penalty} />
         )}
 
         {/* Participants */}

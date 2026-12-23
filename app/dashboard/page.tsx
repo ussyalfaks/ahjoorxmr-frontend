@@ -17,6 +17,9 @@ import SavingsGoalsWidget from "@/components/dashboard/SavingsGoalsWidget";
 import CircleHealthAlertsPanel from "@/components/dashboard/CircleHealthAlertsPanel";
 import TrustlineBanner from "@/components/wallet/TrustlineBanner";
 import SensitiveValue from "@/components/ui/SensitiveValue";
+import MobileQuickActions from "@/components/layout/MobileQuickActions";
+import PullToRefresh from "@/components/ui/PullToRefresh";
+import { queryKeys } from "@/lib/queryKeys";
 import { useNetworkGuard } from "@/hooks/useNetworkGuard";
 import { useToast } from "@/components/ui/Toast";
 
@@ -82,6 +85,8 @@ export default function DashboardOverviewPage() {
   const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
   // Bumps whenever the live connection is restored so dashboard data is re-derived.
   const refreshToken = useReconnectRefresh();
+  // Bumps on pull-to-refresh so widgets re-mount and re-read their data.
+  const [pullRefreshCount, setPullRefreshCount] = useState(0);
 
   useEffect(() => {
     setIsClient(true);
@@ -391,6 +396,10 @@ export default function DashboardOverviewPage() {
 
   return (
     <div className="pb-20 md:pb-0 relative min-h-screen">
+      <PullToRefresh
+        queries={[queryKeys.circles.all(), queryKeys.contributions.all(), queryKeys.payouts.all()]}
+        onRefresh={() => setPullRefreshCount((count) => count + 1)}
+      />
       {/* #217: dismisses itself (returns null) once the active wallet has
           a trustline — no separate dismiss button/state needed. */}
       <div className="mb-6">
@@ -448,7 +457,7 @@ export default function DashboardOverviewPage() {
       )}
 
       {/* Widgets Flow — re-keyed on reconnect so widgets re-read fresh data */}
-      <div key={refreshToken} className="space-y-6">
+      <div key={`${refreshToken}-${pullRefreshCount}`} className="space-y-6">
         <AnnualSavingsSummary />
         <NetPositionWidget />
         <SavingsGoalsWidget />
@@ -574,6 +583,8 @@ export default function DashboardOverviewPage() {
           }
         />
       )}
+
+      <MobileQuickActions />
     </div>
   );
 }

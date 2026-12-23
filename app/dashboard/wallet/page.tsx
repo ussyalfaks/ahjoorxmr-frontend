@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Copy,
@@ -22,6 +22,8 @@ import { useWallet, truncateAddress, AVAILABLE_WALLETS } from "@/contexts/Wallet
 import AddressBookSection from "@/components/wallet/AddressBookSection";
 import WithdrawalCooldownSection from "@/components/wallet/WithdrawalCooldownSection";
 import SendTransferModal from "@/components/wallet/SendTransferModal";
+import PullToRefresh from "@/components/ui/PullToRefresh";
+import { queryKeys } from "@/lib/queryKeys";
 import TwoFactorChallengeModal from "@/components/settings/TwoFactorChallengeModal";
 import { LowBalanceAlertBanner, LowBalanceAlertSettings } from "@/components/wallet/LowBalanceAlert";
 import { formatCurrency } from "@/lib/currencyFormat";
@@ -168,9 +170,21 @@ export default function WalletPage() {
   const [selectedFilter, setSelectedFilter] = useState<TransactionType | "all">("all");
   const [walletToRemove, setWalletToRemove] = useState<string | null>(null);
   const [sendOpen, setSendOpen] = useState(false);
+  const [sendRecipient, setSendRecipient] = useState<string | undefined>();
   const [sentTransfers, setSentTransfers] = useState<Transaction[]>([]);
   const [pendingConnectWallet, setPendingConnectWallet] = useState<Parameters<typeof connect>[0] | null>(null);
   const transactions = useMemo(() => [...sentTransfers, ...MOCK_TRANSACTIONS], [sentTransfers]);
+
+  // Deep link from mobile quick actions / QR scan: /dashboard/wallet?action=send[&to=G...]
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("action") !== "send") return;
+    // URL params are only readable on the client, so this runs post-mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSendRecipient(params.get("to") ?? undefined);
+    setSendOpen(true);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   const requestConnect = useCallback(
     (walletId: Parameters<typeof connect>[0]) => {
@@ -258,6 +272,7 @@ export default function WalletPage() {
 
   return (
     <div className="space-y-8 pb-20 md:pb-0">
+      <PullToRefresh queries={[queryKeys.contributions.all(), queryKeys.payouts.all()]} />
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-2">
@@ -535,8 +550,12 @@ export default function WalletPage() {
       {sendOpen && (
         <SendTransferModal
           open={sendOpen}
-          onClose={() => setSendOpen(false)}
+          onClose={() => {
+            setSendOpen(false);
+            setSendRecipient(undefined);
+          }}
           fromAddress={activeWalletAddress ?? ""}
+          initialRecipient={sendRecipient}
           onSent={({ recipient, amount, memo, memoType }) => {
             setSentTransfers((previous) => [
               {
