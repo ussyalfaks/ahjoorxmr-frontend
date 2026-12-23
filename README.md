@@ -46,6 +46,8 @@
 
 See [Project Architecture](docs/ARCHITECTURE.md) for folder responsibilities, data flow, and conventions for adding pages and feature spotlights. Detailed step-by-step documentation on adding endpoints, working with adapters, query keys, and hooks can be found in the [API Adapters Guide](docs/API_ADAPTERS.md).
 
+To add UI strings or a new language, see the [Translation and i18n Guide](docs/I18N.md). For how a payment moves from form to confirmed on Stellar, see [Stellar Transaction Lifecycle](docs/TRANSACTIONS.md).
+
 ---
 
 ## Getting started
