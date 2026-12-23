@@ -26,6 +26,13 @@ export interface AuthTokenResponse {
   expiresIn?: number;
 }
 
+export interface PlatformStats {
+  totalSaved: number;
+  activeCircles: number;
+  payoutsCompleted: number;
+  currency?: string;
+}
+
 export interface ApiClient {
   getCircles(): Promise<DiscoverCircle[]>;
   getCircle(id: string): Promise<DiscoverCircle | null>;
@@ -34,6 +41,7 @@ export interface ApiClient {
   getNotifications(): Promise<Notification[]>;
   getAuthChallenge(address: string): Promise<AuthChallenge>;
   exchangeAuthChallenge(transaction: string): Promise<AuthTokenResponse>;
+  getPlatformStats(): Promise<PlatformStats>;
 }
 
 function resolveAdapter(): ApiClient {

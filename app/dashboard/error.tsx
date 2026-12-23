@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 
 interface Props {
@@ -33,6 +34,12 @@ export default function DashboardError({ error, reset }: Props) {
       >
         Try again
       </button>
+      <Link
+        href="/status"
+        className="mt-4 text-sm text-[var(--muted)] underline underline-offset-2 hover:text-[var(--text)]"
+      >
+        Check service status
+      </Link>
     </div>
   );
 }

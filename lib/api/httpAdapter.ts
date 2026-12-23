@@ -72,4 +72,8 @@ export const httpAdapter: ApiClient = {
       body: JSON.stringify({ transaction }),
     }, { includeAuth: false });
   },
+
+  getPlatformStats() {
+    return request("/api/stats");
+  },
 };

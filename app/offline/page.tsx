@@ -17,12 +17,20 @@ export default function OfflinePage() {
           We couldn&apos;t reach the network and don&apos;t have this page saved yet. Reconnect
           and try again — pages you&apos;ve already visited will still work offline.
         </p>
-        <Link
-          href="/dashboard"
-          className="inline-block px-5 py-2.5 bg-[#4B6B76] hover:bg-[#3D5A64] text-white text-sm font-medium rounded-lg transition-colors"
-        >
-          Back to Dashboard
-        </Link>
+        <div className="flex flex-col items-center gap-3">
+          <Link
+            href="/dashboard"
+            className="inline-block px-5 py-2.5 bg-[#4B6B76] hover:bg-[#3D5A64] text-white text-sm font-medium rounded-lg transition-colors"
+          >
+            Back to Dashboard
+          </Link>
+          <Link
+            href="/status"
+            className="text-sm text-[var(--muted)] underline underline-offset-2 hover:text-[var(--text)]"
+          >
+            Check service status
+          </Link>
+        </div>
       </div>
     </div>
   );
