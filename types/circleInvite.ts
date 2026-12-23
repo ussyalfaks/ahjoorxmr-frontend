@@ -10,6 +10,8 @@ export interface CircleInvite {
   recipient: string;
   /** Federation address (name*domain) the recipient was resolved from, if any. */
   federationAddress?: string;
+  /** Display name supplied by the organizer (e.g. from a CSV import). */
+  name?: string;
   channel: InviteChannel;
   status: InviteStatus;
   /** Join link included in the message; carries `inviteRef` for tracking. */

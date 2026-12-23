@@ -6,6 +6,11 @@ import { ArrowLeft, TrendingUp, DollarSign, Users, Calendar, Eye, ExternalLink }
 import ExportButton from "@/components/ui/ExportButton";
 import type { ExportRow } from "@/lib/export";
 import { formatCurrency } from "@/lib/currencyFormat";
+import { useSortableTable, type SortAccessors } from "@/hooks/useSortableTable";
+import { useColumnVisibility, type TableColumn } from "@/hooks/useColumnVisibility";
+import SortableHeader from "@/components/ui/SortableHeader";
+import ColumnVisibilityMenu from "@/components/ui/ColumnVisibilityMenu";
+import { useTableDensity } from "@/app/providers";
 
 interface CircleEarnings {
   circleId: string;
@@ -129,6 +134,26 @@ function formatAddress(hash: string): string {
   return `${hash.slice(0, 10)}...${hash.slice(-8)}`;
 }
 
+type FeeSortKey = "date" | "circle" | "round" | "pool" | "fee";
+type FeeColumnKey = FeeSortKey | "transaction";
+
+const FEE_SORT_ACCESSORS: SortAccessors<EarningTransaction, FeeSortKey> = {
+  date: (tx) => new Date(tx.date),
+  circle: (tx) => tx.circleName,
+  round: (tx) => tx.round,
+  pool: (tx) => tx.poolAmount,
+  fee: (tx) => tx.feeAmount,
+};
+
+const FEE_COLUMNS: TableColumn<FeeColumnKey>[] = [
+  { key: "date", label: "Date" },
+  { key: "circle", label: "Circle" },
+  { key: "round", label: "Round" },
+  { key: "pool", label: "Pool Amount" },
+  { key: "fee", label: "Fee Earned" },
+  { key: "transaction", label: "Transaction" },
+];
+
 export default function OrganizerEarningsPage() {
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
   const [selectedCircle, setSelectedCircle] = useState<string>("all");
@@ -151,6 +176,18 @@ export default function OrganizerEarningsPage() {
   });
 
   // Calculate totals
+  const { sortedRows: sortedTransactions, requestSort, getSortDirection } = useSortableTable(
+    filteredTransactions,
+    FEE_SORT_ACCESSORS
+  );
+  const { isVisible, canToggle, toggleColumn, resetColumns, hiddenCount } = useColumnVisibility(
+    "organizer-fee-history",
+    FEE_COLUMNS
+  );
+  const { density } = useTableDensity();
+  const cellY = density === "compact" ? "py-2" : "py-4";
+  const headerClass = "text-left text-xs uppercase text-[var(--muted)] font-medium pb-3";
+
   const totalEarnings = MOCK_CIRCLES.reduce((sum, circle) => sum + circle.totalFees, 0);
   const activeCircles = MOCK_CIRCLES.filter((c) => c.status === "active").length;
   const totalMembers = MOCK_CIRCLES.reduce((sum, circle) => sum + circle.members, 0);
@@ -338,7 +375,17 @@ export default function OrganizerEarningsPage() {
         </div>
 
         {/* Transaction History */}
-        <h3 className="text-lg font-bold text-[var(--text)] mb-4">Fee History</h3>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h3 className="text-lg font-bold text-[var(--text)]">Fee History</h3>
+          <ColumnVisibilityMenu
+            columns={FEE_COLUMNS}
+            isVisible={isVisible}
+            canToggle={canToggle}
+            onToggle={toggleColumn}
+            onReset={resetColumns}
+            hiddenCount={hiddenCount}
+          />
+        </div>
         {filteredTransactions.length === 0 ? (
           <p className="text-[var(--muted)] text-sm py-8 text-center">No transactions found for this period</p>
         ) : (
@@ -346,37 +393,53 @@ export default function OrganizerEarningsPage() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-[var(--ov-0f)]">
-                  <th className="text-left text-xs uppercase text-[var(--muted)] font-medium pb-3 pr-4">Date</th>
-                  <th className="text-left text-xs uppercase text-[var(--muted)] font-medium pb-3 pr-4">Circle</th>
-                  <th className="text-left text-xs uppercase text-[var(--muted)] font-medium pb-3 pr-4">Round</th>
-                  <th className="text-left text-xs uppercase text-[var(--muted)] font-medium pb-3 pr-4">Pool Amount</th>
-                  <th className="text-left text-xs uppercase text-[var(--muted)] font-medium pb-3 pr-4">Fee Earned</th>
-                  <th className="text-left text-xs uppercase text-[var(--muted)] font-medium pb-3">Transaction</th>
+                  {isVisible("date") && (
+                    <SortableHeader columnKey="date" label="Date" direction={getSortDirection("date")} onSort={requestSort} className={`${headerClass} pr-4`} />
+                  )}
+                  {isVisible("circle") && (
+                    <SortableHeader columnKey="circle" label="Circle" direction={getSortDirection("circle")} onSort={requestSort} className={`${headerClass} pr-4`} />
+                  )}
+                  {isVisible("round") && (
+                    <SortableHeader columnKey="round" label="Round" direction={getSortDirection("round")} onSort={requestSort} className={`${headerClass} pr-4`} />
+                  )}
+                  {isVisible("pool") && (
+                    <SortableHeader columnKey="pool" label="Pool Amount" direction={getSortDirection("pool")} onSort={requestSort} className={`${headerClass} pr-4`} />
+                  )}
+                  {isVisible("fee") && (
+                    <SortableHeader columnKey="fee" label="Fee Earned" direction={getSortDirection("fee")} onSort={requestSort} className={`${headerClass} pr-4`} />
+                  )}
+                  {isVisible("transaction") && (
+                    <th scope="col" className={headerClass}>Transaction</th>
+                  )}
                 </tr>
               </thead>
               <tbody>
-                {filteredTransactions.map((tx) => (
+                {sortedTransactions.map((tx) => (
                   <tr key={tx.id} className="border-b border-[var(--ov-05)] last:border-0">
-                    <td className="py-4 pr-4 text-sm text-[var(--text)]">{formatDate(tx.date)}</td>
-                    <td className="py-4 pr-4 text-sm text-[var(--text)]">{tx.circleName}</td>
-                    <td className="py-4 pr-4 text-sm text-[var(--muted)]">Round {tx.round}</td>
-                    <td className="py-4 pr-4 text-sm text-[var(--text)]">{formatCurrency(tx.poolAmount)}</td>
-                    <td className="py-4 pr-4">
-                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                        +{formatCurrency(tx.feeAmount)}
-                      </span>
-                    </td>
-                    <td className="py-4">
-                      <a
-                        href={`https://etherscan.io/tx/${tx.transactionHash}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs text-[#4B6B76] hover:underline font-mono"
-                      >
-                        {formatAddress(tx.transactionHash)}
-                        <ExternalLink size={12} />
-                      </a>
-                    </td>
+                    {isVisible("date") && <td className={`${cellY} pr-4 text-sm text-[var(--text)]`}>{formatDate(tx.date)}</td>}
+                    {isVisible("circle") && <td className={`${cellY} pr-4 text-sm text-[var(--text)]`}>{tx.circleName}</td>}
+                    {isVisible("round") && <td className={`${cellY} pr-4 text-sm text-[var(--muted)]`}>Round {tx.round}</td>}
+                    {isVisible("pool") && <td className={`${cellY} pr-4 text-sm text-[var(--text)]`}>{formatCurrency(tx.poolAmount)}</td>}
+                    {isVisible("fee") && (
+                      <td className={`${cellY} pr-4`}>
+                        <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                          +{formatCurrency(tx.feeAmount)}
+                        </span>
+                      </td>
+                    )}
+                    {isVisible("transaction") && (
+                      <td className={cellY}>
+                        <a
+                          href={`https://etherscan.io/tx/${tx.transactionHash}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs text-[#4B6B76] hover:underline font-mono"
+                        >
+                          {formatAddress(tx.transactionHash)}
+                          <ExternalLink size={12} />
+                        </a>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
