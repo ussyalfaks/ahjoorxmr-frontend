@@ -377,3 +377,84 @@ export function renewCircleCycle({
 
   return { newCircle, draw };
 }
+
+/* ========================================================================== */
+/* Cycle History (issue #420)                                                */
+/* ========================================================================== */
+
+/** Minimal shape needed to show a cycle in the history tab. */
+export interface CycleHistoryCircle {
+  id: string;
+  name: string;
+  createdAt: string;
+  status: "active" | "completed" | "pending";
+  parentCircleId?: string;
+}
+
+export interface CircleCycleEntry<T extends CycleHistoryCircle> {
+  circle: T;
+  /** 1-based position in the renewal chain (oldest cycle is 1). */
+  cycleNumber: number;
+  /** The latest cycle in the chain — the one that hasn't been renewed yet. */
+  isCurrent: boolean;
+  /** ISO timestamp of when this cycle was renewed into the next one. */
+  renewedAt: string | null;
+}
+
+/**
+ * Finds the cycle that was renewed into `circleId`, using the stored circle's
+ * `parentCircleId` first and falling back to the renewal configs.
+ */
+export function getParentCycleId(
+  circleId: string,
+  circle?: CycleHistoryCircle | null
+): string | null {
+  const parentId = circle?.parentCircleId ?? getStoredCircle(circleId)?.parentCircleId;
+  if (parentId) return parentId;
+  const renewal = Object.values(readRenewals()).find((config) => config.renewedCircleId === circleId);
+  return renewal?.circleId ?? null;
+}
+
+/**
+ * Returns every cycle of a renewed circle, oldest first, by walking the
+ * renewal chain backwards (parent cycles) and forwards (renewed cycles) from
+ * `circleId`. `resolveCircle` looks a cycle up by id (mock or stored circle).
+ * A circle that has never been renewed returns a single entry.
+ */
+export function getCircleCycleHistory<T extends CycleHistoryCircle>(
+  circleId: string,
+  resolveCircle: (id: string) => T | null | undefined
+): CircleCycleEntry<T>[] {
+  const start = resolveCircle(circleId);
+  if (!start) return [];
+
+  const visited = new Set<string>([start.id]);
+  const chain: T[] = [start];
+
+  // Walk back to the first cycle.
+  let parentId = getParentCycleId(start.id, start);
+  while (parentId && !visited.has(parentId)) {
+    const parent = resolveCircle(parentId);
+    if (!parent) break;
+    visited.add(parent.id);
+    chain.unshift(parent);
+    parentId = getParentCycleId(parent.id, parent);
+  }
+
+  // Walk forward to the latest cycle.
+  let nextId = getCircleRenewal(start.id)?.renewedCircleId ?? null;
+  while (nextId && !visited.has(nextId)) {
+    const next = resolveCircle(nextId);
+    if (!next) break;
+    visited.add(next.id);
+    chain.push(next);
+    nextId = getCircleRenewal(next.id)?.renewedCircleId ?? null;
+  }
+
+  return chain.map((circle, index) => ({
+    circle,
+    cycleNumber: index + 1,
+    isCurrent: index === chain.length - 1,
+    renewedAt: index < chain.length - 1 ? getCircleRenewal(circle.id)?.renewedAt ?? null : null,
+  }));
+}

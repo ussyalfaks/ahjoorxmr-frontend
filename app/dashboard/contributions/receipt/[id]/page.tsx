@@ -11,9 +11,12 @@ import {
   Mail,
   Printer,
   Send,
+  ShieldAlert,
+  ShieldCheck,
 } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { useEmailVerification } from "@/hooks/useEmailVerification";
+import { useAntiPhishingPhrase } from "@/hooks/useAntiPhishingPhrase";
 import {
   findContributionReceipt,
   getContributionReceiptId,
@@ -79,6 +82,7 @@ export default function ContributionReceiptPage({
   const contribution = findContributionReceipt(id);
   const { showToast } = useToast();
   const { email } = useEmailVerification();
+  const antiPhishingPhrase = useAntiPhishingPhrase();
   const [sending, setSending] = useState(false);
   const [cooldownMs, setCooldownMs] = useState(0);
 
@@ -191,6 +195,34 @@ export default function ContributionReceiptPage({
             <dt className="text-gray-500">Subject</dt>
             <dd className="font-medium text-gray-900">{subject}</dd>
           </dl>
+
+          {/* Anti-phishing phrase — shown at the top of every genuine email body */}
+          {antiPhishingPhrase ? (
+            <div className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-800">
+              <ShieldCheck size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <p>
+                Your anti-phishing phrase:{" "}
+                <span className="font-mono font-semibold break-all">{antiPhishingPhrase}</span>
+                <span className="block text-xs text-emerald-700">
+                  Real Ahjoor emails always show this phrase. If it&apos;s missing or wrong, don&apos;t trust the email.
+                </span>
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800">
+              <ShieldAlert size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <p>
+                No anti-phishing phrase set.{" "}
+                <Link
+                  href="/dashboard/settings?tab=security"
+                  className="font-semibold underline hover:text-amber-900"
+                >
+                  Set one in security settings
+                </Link>{" "}
+                so you can tell real Ahjoor emails from phishing copies.
+              </p>
+            </div>
+          )}
         </div>
       </section>
 

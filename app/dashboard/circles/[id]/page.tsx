@@ -54,8 +54,13 @@ import { recordLeftCircle } from "@/lib/circleRecommendations";
 import CirclePausedBanner from "@/components/circles/CirclePausedBanner";
 import ContactDirectory from "@/components/circles/ContactDirectory";
 import CircleAutoRenewCard from "@/components/circles/CircleAutoRenewCard";
+import CircleCycleHistory from "@/components/circles/CircleCycleHistory";
 import { getStoredCircle } from "@/lib/circleRenewal";
+import { buildSettlementReport, type SettlementReport } from "@/lib/settlementReport";
+import { parseContribution } from "@/lib/contributionBreakdown";
 import {
+  CONTRIBUTION_CREDITS_UPDATED_EVENT,
+  refundCompletedCircleCredits,
   getContributionCreditLedger,
   getCircleReserveBalance,
   distributeCompletedCircleReserve,
@@ -119,7 +124,9 @@ interface CircleDetail {
   penalty?: PenaltyConfig;
 }
 
-function getSettlementReport(circle: CircleDetail): SettlementReport {
+function getSettlementReport(
+  circle: Pick<CircleDetail, "contribution" | "roundHistory" | "participants">
+): SettlementReport {
   const { amount: contributionAmount, currency } = parseContribution(circle.contribution);
   const payoutsByAddress = new Map<string, number>();
 
@@ -369,12 +376,18 @@ const STATUS_STYLES: Record<CircleDetail["status"], string> = {
   completed: "bg-[var(--ov-0a)] text-[var(--muted)]",
 };
 
-type TabId = "overview" | "discussion";
+type TabId = "overview" | "cycles" | "discussion";
 
 const TAB_LIST: { id: TabId; label: string }[] = [
   { id: "overview", label: "Overview" },
+  { id: "cycles", label: "Cycle history" },
   { id: "discussion", label: "Discussion" },
 ];
+
+/** Looks up any cycle of a circle, whether it is mock data or a stored renewed cycle. */
+function resolveCycleCircle(circleId: string) {
+  return CIRCLES[circleId] ?? getStoredCircle(circleId);
+}
 
 function fmt(address: string) {
   return `${address.slice(0, 8)}…${address.slice(-6)}`;
@@ -1784,6 +1797,29 @@ export default function CircleDetailPage({
               }}
             />
           </div>
+        )}
+      </div>
+
+      {/* ── Cycle history tab ── */}
+      <div
+        role="tabpanel"
+        id="tabpanel-cycles"
+        aria-labelledby="tab-cycles"
+        hidden={activeTab !== "cycles"}
+        className={activeTab === "cycles" ? "space-y-6" : ""}
+      >
+        {activeTab === "cycles" && (
+          <CircleCycleHistory
+            circleId={circle.id}
+            resolveCircle={resolveCycleCircle}
+            getSettlementReport={getSettlementReport}
+            onViewOwnSettlement={() => {
+              setActiveTab("overview");
+              window.requestAnimationFrame(() =>
+                document.getElementById("settlement-heading")?.scrollIntoView({ behavior: "smooth", block: "start" })
+              );
+            }}
+          />
         )}
       </div>
 
