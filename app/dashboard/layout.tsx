@@ -4,6 +4,7 @@ import CopyButton from "@/components/ui/CopyButton";
 import DashboardSidebarNav from "@/components/layout/DashboardSidebarNav";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
 import NotificationDropdown from "@/components/layout/NotificationDropdown";
+import AntiPhishingMenu from "@/components/layout/AntiPhishingMenu";
 import OnboardingModal from "@/components/modals/OnboardingModal";
 import DashboardHeaderSearch from "@/components/layout/DashboardHeaderSearch";
 import ThemeToggle from "@/components/ui/ThemeToggle";
@@ -68,6 +69,7 @@ export default function DashboardLayout({
             <PrivacyToggle />
             <ThemeToggle />
             <NotificationDropdown />
+            <AntiPhishingMenu />
             <div
               className="flex items-center border border-[var(--ov-1a)] rounded-full px-4 py-2 gap-2 bg-[var(--ov-05)]"
               role="status"
